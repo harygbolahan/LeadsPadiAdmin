@@ -1,21 +1,94 @@
-import { Button } from "@/components/ui/button"
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+import { AppLayout } from '@/components/layout/AppLayout';
+
+// Auth Pages
+import { LoginPage } from '@/pages/auth/LoginPage';
+import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
+import { ProfilePage } from '@/pages/auth/ProfilePage';
+
+// Admin Pages
+import { DashboardPage } from '@/pages/DashboardPage';
+import { CampaignListPage } from '@/pages/campaigns/CampaignListPage';
+import { CampaignDetailPage } from '@/pages/campaigns/CampaignDetailPage';
+import { SyncFailedPage } from '@/pages/campaigns/SyncFailedPage';
+import { CampaignTypesPage } from '@/pages/campaigns/CampaignTypesPage';
+import { OrganizationListPage } from '@/pages/organizations/OrganizationListPage';
+import { OrganizationDetailPage } from '@/pages/organizations/OrganizationDetailPage';
+import { WalletDetailPage } from '@/pages/wallets/WalletDetailPage';
+import { WalletFundingsPage } from '@/pages/wallets/WalletFundingsPage';
+import { WithdrawalsPage } from '@/pages/wallets/WithdrawalsPage';
+import { RefundRequestsPage } from '@/pages/wallets/RefundRequestsPage';
+import { FeesAndTaxPage } from '@/pages/settings/FeesAndTaxPage';
+import { CouponsPage } from '@/pages/coupons/CouponsPage';
+import { ReportsPage } from '@/pages/reports/ReportsPage';
+import { TicketListPage } from '@/pages/support/TicketListPage';
+import { TicketDetailPage } from '@/pages/support/TicketDetailPage';
+import { AuditLogsPage } from '@/pages/audit/AuditLogsPage';
+import { RolesPage } from '@/pages/roles/RolesPage';
+import { PlatformSettingsPage } from '@/pages/settings/PlatformSettingsPage';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
 
 export function App() {
   return (
-    <div className="flex min-h-svh p-6">
-      <div className="flex max-w-md min-w-0 flex-col gap-4 text-sm leading-loose">
-        <div>
-          <h1 className="font-medium">Project ready!</h1>
-          <p>You may now add components and start building.</p>
-          <p>We&apos;ve already added the button component for you.</p>
-          <Button className="mt-2">Button</Button>
-        </div>
-        <div className="font-mono text-xs text-muted-foreground">
-          (Press <kbd>d</kbd> to toggle dark mode)
-        </div>
-      </div>
-    </div>
-  )
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <Routes>
+          {/* Auth Routes */}
+          <Route path="/admin/login" element={<LoginPage />} />
+          <Route path="/admin/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/admin/reset-password" element={<ResetPasswordPage />} />
+
+          {/* Protected Admin Console Routes */}
+          <Route element={<AppLayout />}>
+            <Route path="/admin/dashboard" element={<DashboardPage />} />
+            <Route path="/admin/profile" element={<ProfilePage />} />
+
+            {/* Campaign Moderation */}
+            <Route path="/admin/campaigns" element={<CampaignListPage />} />
+            <Route path="/admin/campaigns/:uuid" element={<CampaignDetailPage />} />
+            <Route path="/admin/campaigns/sync-failed" element={<SyncFailedPage />} />
+            <Route path="/admin/campaign-types" element={<CampaignTypesPage />} />
+
+            {/* Advertisers & Wallets */}
+            <Route path="/admin/organizations" element={<OrganizationListPage />} />
+            <Route path="/admin/organizations/:id" element={<OrganizationDetailPage />} />
+            <Route path="/admin/wallets/:id" element={<WalletDetailPage />} />
+            <Route path="/admin/wallet-fundings" element={<WalletFundingsPage />} />
+            <Route path="/admin/withdrawals" element={<WithdrawalsPage />} />
+            <Route path="/admin/refund-requests" element={<RefundRequestsPage />} />
+
+            {/* Marketing, Rates, Reports */}
+            <Route path="/admin/settings/fees-tax" element={<FeesAndTaxPage />} />
+            <Route path="/admin/coupons" element={<CouponsPage />} />
+            <Route path="/admin/reports" element={<ReportsPage />} />
+
+            {/* Support & Administration */}
+            <Route path="/admin/support-tickets" element={<TicketListPage />} />
+            <Route path="/admin/support-tickets/:id" element={<TicketDetailPage />} />
+            <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
+            <Route path="/admin/roles" element={<RolesPage />} />
+            <Route path="/admin/settings" element={<PlatformSettingsPage />} />
+          </Route>
+
+          {/* Root Redirects */}
+          <Route path="/" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </QueryClientProvider>
+  );
 }
 
-export default App
+export default App;
