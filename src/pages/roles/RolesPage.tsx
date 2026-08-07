@@ -5,6 +5,7 @@ import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { ALL_PERMISSIONS, type Permission, type Role } from '@/types/admin';
 
 export function RolesPage() {
@@ -17,6 +18,7 @@ export function RolesPage() {
   // Modal state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingRole, setEditingRole] = useState<Role | null>(null);
+  const [deletingRoleId, setDeletingRoleId] = useState<number | null>(null);
 
   // Form state
   const [roleName, setRoleName] = useState('');
@@ -151,7 +153,7 @@ export function RolesPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => deleteRole(role.id)}
+                      onClick={() => setDeletingRoleId(role.id)}
                       className="h-8 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
                     >
                       <Trash2 className="h-3.5 w-3.5" /> Delete
@@ -163,6 +165,17 @@ export function RolesPage() {
           );
         })}
       </div>
+
+      {/* Confirm Delete Role Modal */}
+      <ConfirmModal
+        isOpen={!!deletingRoleId}
+        onClose={() => setDeletingRoleId(null)}
+        onConfirm={() => deletingRoleId && deleteRole(deletingRoleId)}
+        title="Delete Role"
+        description="Are you sure you want to delete this custom admin role? Users assigned to this role will lose their permission scope."
+        variant="danger"
+        confirmText="Delete Role"
+      />
 
       {/* Assign Role to Admin User Section (Lookup-by-ID field as specified) */}
       <div className="rounded-2xl border bg-card p-6 shadow-xs space-y-4">

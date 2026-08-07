@@ -3,7 +3,7 @@ import { History, Eye, Calendar, AlertTriangle } from 'lucide-react';
 import { useAdminStore } from '@/stores/useAdminStore';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
-import { Modal } from '@/components/ui/Modal';
+import { Drawer } from '@/components/ui/Drawer';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { CursorPagination } from '@/components/ui/Pagination';
 import { DiffViewer } from '@/components/ui/DiffViewer';
@@ -25,7 +25,7 @@ export function AuditLogsPage() {
   const [toDate, setToDate] = useState(today);
   const [dateError, setDateError] = useState('');
 
-  // Detail Modal State
+  // Detail Drawer State
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
 
   const handleDateChange = (newFrom: string, newTo: string) => {
@@ -172,7 +172,7 @@ export function AuditLogsPage() {
                     className="h-8 gap-1"
                   >
                     <Eye className="h-3.5 w-3.5" />
-                    Inspect Diff
+                    Inspect Diff Drawer
                   </Button>
                 </TableCell>
               </TableRow>
@@ -183,13 +183,13 @@ export function AuditLogsPage() {
 
       <CursorPagination hasMore={false} onNext={() => {}} />
 
-      {/* Audit Log Entry Visual Diff Modal */}
-      <Modal
+      {/* Slide-over Drawer for Audit Log Entry Visual Diff */}
+      <Drawer
         isOpen={!!selectedLog}
         onClose={() => setSelectedLog(null)}
-        title={`Audit Log Visual Diff: ${selectedLog?.event}`}
+        title={`Audit Log Diff: ${selectedLog?.event}`}
         description={`Executed by ${selectedLog?.causer_name} on ${selectedLog?.subject_type} #${selectedLog?.subject_id}`}
-        maxWidth="2xl"
+        size="lg"
       >
         <div className="space-y-4 pt-2">
           {selectedLog && (
@@ -198,13 +198,13 @@ export function AuditLogsPage() {
               after={selectedLog.properties_after}
             />
           )}
-          <div className="flex justify-end pt-2 border-t">
+          <div className="flex justify-end pt-4 border-t">
             <Button variant="outline" onClick={() => setSelectedLog(null)}>
-              Close Inspector
+              Close Drawer
             </Button>
           </div>
         </div>
-      </Modal>
+      </Drawer>
     </div>
   );
 }

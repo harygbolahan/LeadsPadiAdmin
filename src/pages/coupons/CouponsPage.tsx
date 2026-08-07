@@ -5,6 +5,7 @@ import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { CursorPagination } from '@/components/ui/Pagination';
 import { formatNaira, formatDate, majorToCents } from '@/lib/formatters';
@@ -20,6 +21,7 @@ export function CouponsPage() {
   // Modal State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
+  const [deletingCouponId, setDeletingCouponId] = useState<string | null>(null);
 
   // Create Form Fields
   const [code, setCode] = useState('');
@@ -178,7 +180,7 @@ export function CouponsPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => deleteCoupon(c.id)}
+                        onClick={() => setDeletingCouponId(c.id)}
                         className="h-8 text-rose-600 hover:bg-rose-500/10"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -193,6 +195,17 @@ export function CouponsPage() {
       </Table>
 
       <CursorPagination hasMore={false} onNext={() => {}} />
+
+      {/* Confirm Delete Modal */}
+      <ConfirmModal
+        isOpen={!!deletingCouponId}
+        onClose={() => setDeletingCouponId(null)}
+        onConfirm={() => deletingCouponId && deleteCoupon(deletingCouponId)}
+        title="Delete Promotional Coupon"
+        description="Are you sure you want to permanently delete this promotional coupon? Advertisers will no longer be able to redeem it."
+        variant="danger"
+        confirmText="Delete Coupon"
+      />
 
       {/* Create Coupon Modal */}
       <Modal

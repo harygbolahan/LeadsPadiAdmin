@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Shield, Moon, Sun, UserCheck, KeyRound, LogOut, ChevronDown, Check } from 'lucide-react';
+import { Shield, Moon, Sun, UserCheck, KeyRound, LogOut, ChevronDown, Check, Menu } from 'lucide-react';
 import { useAdminStore, MOCK_ROLES } from '@/stores/useAdminStore';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 
-export function Header() {
+interface HeaderProps {
+  onMenuClick?: () => void;
+}
+
+export function Header({ onMenuClick }: HeaderProps) {
   const currentAdmin = useAdminStore((s) => s.currentAdmin);
   const activeRoleOverride = useAdminStore((s) => s.activeRoleOverride);
   const setActiveRoleOverride = useAdminStore((s) => s.setActiveRoleOverride);
@@ -27,18 +31,31 @@ export function Header() {
   const effectiveRole = activeRoleOverride || currentAdmin?.role;
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 w-full items-center justify-between border-b border-border bg-card/80 px-6 backdrop-blur-md">
-      {/* Role Switcher Tester Tool */}
+    <header className="sticky top-0 z-40 flex h-16 w-full items-center justify-between border-b border-border bg-card/80 px-4 md:px-6 backdrop-blur-md">
+      {/* Mobile Menu Button & Role Switcher Tester Tool */}
       <div className="flex items-center gap-3">
+        {onMenuClick && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onMenuClick}
+            className="md:hidden h-9 w-9 p-0 text-foreground"
+          >
+            <Menu className="h-5 w-5" />
+            <span className="sr-only">Toggle Menu</span>
+          </Button>
+        )}
+
         <div className="relative">
           <Button
             variant="outline"
             size="sm"
             onClick={() => setShowRoleDropdown(!showRoleDropdown)}
-            className="h-9 gap-2 border-primary/30 bg-primary/5 hover:bg-primary/10 text-xs font-semibold text-primary"
+            className="h-9 gap-1.5 border-primary/30 bg-primary/5 hover:bg-primary/10 text-xs font-semibold text-primary"
           >
-            <Shield className="h-4 w-4 text-primary" />
-            <span>Testing Role: <strong className="underline">{effectiveRole?.name}</strong></span>
+            <Shield className="h-4 w-4 text-primary shrink-0" />
+            <span className="hidden sm:inline">Testing Role: </span>
+            <strong className="underline">{effectiveRole?.name}</strong>
             <ChevronDown className="h-3.5 w-3.5 opacity-70" />
           </Button>
 
@@ -82,18 +99,18 @@ export function Header() {
         </div>
 
         {currentAdmin?.two_factor_enabled ? (
-          <Badge variant="success" className="hidden sm:inline-flex items-center gap-1 text-[11px]">
+          <Badge variant="success" className="hidden lg:inline-flex items-center gap-1 text-[11px]">
             <KeyRound className="h-3 w-3" /> 2FA Active
           </Badge>
         ) : (
-          <Badge variant="warning" className="hidden sm:inline-flex items-center gap-1 text-[11px]">
+          <Badge variant="warning" className="hidden lg:inline-flex items-center gap-1 text-[11px]">
             2FA Required
           </Badge>
         )}
       </div>
 
       {/* Right User Area */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3">
         {/* Dark Mode Button */}
         <Button
           variant="ghost"
@@ -109,7 +126,7 @@ export function Header() {
         <div className="relative">
           <button
             onClick={() => setShowUserDropdown(!showUserDropdown)}
-            className="flex items-center gap-3 rounded-full border p-1 pr-3 transition-colors hover:bg-muted"
+            className="flex items-center gap-2 rounded-full border p-1 pr-2 sm:pr-3 transition-colors hover:bg-muted"
           >
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-xs">
               {currentAdmin?.name.charAt(0)}

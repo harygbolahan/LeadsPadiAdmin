@@ -1,5 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard,
   Megaphone,
@@ -16,10 +17,12 @@ import {
   ShieldCheck,
   Settings,
   ShieldAlert,
+  X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import type { Permission } from '@/types/admin';
+import { Button } from '@/components/ui/button';
 
 interface NavItem {
   label: string;
@@ -79,7 +82,12 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-function NavItemRow({ item }: { item: NavItem }) {
+interface SidebarProps {
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
+}
+
+function NavItemRow({ item, onClick }: { item: NavItem; onClick?: () => void }) {
   const hasAccess = item.permission ? useAdminPermission(item.permission) : true;
   if (!hasAccess) return null;
 
@@ -89,6 +97,7 @@ function NavItemRow({ item }: { item: NavItem }) {
     <NavLink
       to={item.to}
       end={item.to === '/admin/dashboard' || item.to === '/admin/campaigns'}
+      onClick={onClick}
       className={({ isActive }) =>
         cn(
           'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all',
@@ -104,22 +113,29 @@ function NavItemRow({ item }: { item: NavItem }) {
   );
 }
 
-export function Sidebar() {
-  return (
-    <aside className="w-64 shrink-0 border-r border-sidebar-border bg-sidebar flex flex-col h-screen sticky top-0">
+export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-sidebar">
       {/* Brand Header */}
-      <div className="flex h-16 items-center gap-3 border-b border-sidebar-border px-6">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground font-extrabold shadow-md text-lg">
-          C
+      <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-6">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground font-extrabold shadow-md text-lg">
+            C
+          </div>
+          <div className="flex flex-col">
+            <span className="font-bold tracking-tight text-sidebar-foreground text-base leading-tight">
+              CampaignHQ
+            </span>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
+              Admin Console
+            </span>
+          </div>
         </div>
-        <div className="flex flex-col">
-          <span className="font-bold tracking-tight text-sidebar-foreground text-base leading-tight">
-            CampaignHQ
-          </span>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
-            Admin Console
-          </span>
-        </div>
+        {onMobileClose && (
+          <Button variant="ghost" size="sm" onClick={onMobileClose} className="md:hidden p-1 text-sidebar-foreground">
+            <X className="h-5 w-5" />
+          </Button>
+        )}
       </div>
 
       {/* Navigation Groups */}
@@ -130,7 +146,7 @@ export function Sidebar() {
               {group.groupName}
             </div>
             {group.items.map((item) => (
-              <NavItemRow key={item.to} item={item} />
+              <NavItemRow key={item.to} item={item} onClick={onMobileClose} />
             ))}
           </div>
         ))}
@@ -141,9 +157,42 @@ export function Sidebar() {
         <span>v1.0.0-scaffold</span>
         <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
           <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-          API Scaffolding
+          Live
         </span>
       </div>
-    </aside>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop Sidebar (hidden on mobile) */}
+      <aside className="hidden md:flex w-64 shrink-0 border-r border-sidebar-border bg-sidebar flex-col h-screen sticky top-0">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Drawer (visible on small viewports) */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <div className="fixed inset-0 z-50 md:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={onMobileClose}
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring' as const, damping: 25, stiffness: 200 }}
+              className="relative z-10 w-72 h-full shadow-2xl"
+            >
+              {sidebarContent}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

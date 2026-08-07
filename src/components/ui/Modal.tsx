@@ -61,7 +61,7 @@ export function Modal({
             initial={{ opacity: 0, scale: 0.95, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ type: 'spring', duration: 0.25 }}
+            transition={{ type: 'spring' as const, duration: 0.25 }}
             className={cn(
               'relative z-10 w-full rounded-xl border bg-card p-6 shadow-2xl transition-all',
               maxWidthClasses[maxWidth]

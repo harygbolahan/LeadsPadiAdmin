@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   TrendingUp,
   Users,
@@ -13,6 +14,7 @@ import {
   RotateCcw,
   AlertTriangle,
   Calendar,
+  Sparkles,
 } from 'lucide-react';
 import { useAdminStore } from '@/stores/useAdminStore';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
@@ -70,18 +72,34 @@ export function DashboardPage() {
   const completedUnits = campaigns.reduce((acc, c) => acc + c.completed_units, 0);
   const totalSpendCents = campaigns.reduce((acc, c) => acc + c.spend_cents, 0);
   const activeAdvertisers = organizations.filter((o) => o.status === 'active').length;
-  const newAdvertisersCount = 3; // Mocked count in range
+  const newAdvertisersCount = 3;
   const platformFeeRevenueCents = Math.round(totalSpendCents * 0.075);
   const taxRevenueCents = Math.round(totalSpendCents * 0.075);
   const fundingVolumeCents = fundings.reduce((acc, f) => acc + f.amount_cents, 0);
   const withdrawalVolumeCents = withdrawals.reduce((acc, w) => acc + w.amount_cents, 0);
 
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    show: {
+      opacity: 1,
+      transition: { staggerChildren: 0.06 },
+    },
+  };
+
+  const itemVariants = {
+    hidden: { opacity: 0, y: 15 },
+    show: { opacity: 1, y: 0, transition: { type: 'spring' as const, stiffness: 260, damping: 20 } },
+  };
+
   return (
     <div className="space-y-8">
       {/* Header & Date Range Picker */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Executive Overview</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+            Executive Dashboard
+            <Sparkles className="h-5 w-5 text-primary animate-pulse" />
+          </h1>
           <p className="text-sm text-muted-foreground mt-1">
             Real-time platform KPIs, financial totals, and operational attention queues.
           </p>
@@ -119,100 +137,175 @@ export function DashboardPage() {
         </div>
       )}
 
-      {/* KPI Cards Grid (8 Cards) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border bg-card p-5 shadow-xs transition-all hover:shadow-md">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider">Completed Units</span>
-            <TrendingUp className="h-4 w-4 text-primary" />
+      {/* Solid Color KPI Cards Grid (8 Cards with Framer Motion Stagger) */}
+      <motion.div
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+      >
+        {/* Card 1: Completed Units (Solid Deep Primary Indigo) */}
+        <motion.div
+          variants={itemVariants}
+          whileHover={{ y: -3, transition: { duration: 0.15 } }}
+          className="rounded-2xl bg-gradient-to-br from-[#5C4FCB] to-[#493DB3] text-white p-5 shadow-lg shadow-primary/20 border border-primary/30 flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between opacity-90">
+            <span className="text-xs font-bold uppercase tracking-wider">Completed Units</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+              <TrendingUp className="h-4 w-4 text-white" />
+            </div>
           </div>
-          <div className="mt-3 text-2xl font-bold text-foreground">
-            {completedUnits.toLocaleString()}
+          <div className="mt-4">
+            <div className="text-3xl font-extrabold">{completedUnits.toLocaleString()}</div>
+            <span className="text-[11px] font-semibold text-white/80 mt-1 block">
+              ↑ 14.2% vs previous period
+            </span>
           </div>
-          <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-            ↑ 14.2% vs previous period
-          </span>
-        </div>
+        </motion.div>
 
-        <div className="rounded-2xl border bg-card p-5 shadow-xs transition-all hover:shadow-md">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider">Total Spend</span>
-            <DollarSign className="h-4 w-4 text-primary" />
+        {/* Card 2: Total Spend (Solid Emerald) */}
+        <motion.div
+          variants={itemVariants}
+          whileHover={{ y: -3, transition: { duration: 0.15 } }}
+          className="rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-700 text-white p-5 shadow-lg shadow-emerald-600/20 border border-emerald-500/30 flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between opacity-90">
+            <span className="text-xs font-bold uppercase tracking-wider">Total Spend</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+              <DollarSign className="h-4 w-4 text-white" />
+            </div>
           </div>
-          <div className="mt-3 text-2xl font-bold text-foreground font-mono">
-            {formatNaira(totalSpendCents)}
+          <div className="mt-4">
+            <div className="text-2xl font-extrabold font-mono">{formatNaira(totalSpendCents)}</div>
+            <span className="text-[11px] font-semibold text-white/80 mt-1 block">
+              Active Campaign Burn
+            </span>
           </div>
-          <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-            Active Campaign Burn
-          </span>
-        </div>
+        </motion.div>
 
-        <div className="rounded-2xl border bg-card p-5 shadow-xs transition-all hover:shadow-md">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider">Active Advertisers</span>
-            <Building2 className="h-4 w-4 text-primary" />
+        {/* Card 3: Active Advertisers (Solid Violet) */}
+        <motion.div
+          variants={itemVariants}
+          whileHover={{ y: -3, transition: { duration: 0.15 } }}
+          className="rounded-2xl bg-gradient-to-br from-violet-600 to-violet-700 text-white p-5 shadow-lg shadow-violet-600/20 border border-violet-500/30 flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between opacity-90">
+            <span className="text-xs font-bold uppercase tracking-wider">Active Advertisers</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+              <Building2 className="h-4 w-4 text-white" />
+            </div>
           </div>
-          <div className="mt-3 text-2xl font-bold text-foreground">{activeAdvertisers}</div>
-          <span className="text-[11px] text-muted-foreground">Verified Orgs</span>
-        </div>
+          <div className="mt-4">
+            <div className="text-3xl font-extrabold">{activeAdvertisers}</div>
+            <span className="text-[11px] font-semibold text-white/80 mt-1 block">
+              Verified Corporate Orgs
+            </span>
+          </div>
+        </motion.div>
 
-        <div className="rounded-2xl border bg-card p-5 shadow-xs transition-all hover:shadow-md">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider">New Advertisers</span>
-            <Users className="h-4 w-4 text-primary" />
+        {/* Card 4: New Advertisers (Solid Cyan) */}
+        <motion.div
+          variants={itemVariants}
+          whileHover={{ y: -3, transition: { duration: 0.15 } }}
+          className="rounded-2xl bg-gradient-to-br from-cyan-600 to-cyan-700 text-white p-5 shadow-lg shadow-cyan-600/20 border border-cyan-500/30 flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between opacity-90">
+            <span className="text-xs font-bold uppercase tracking-wider">New Advertisers</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+              <Users className="h-4 w-4 text-white" />
+            </div>
           </div>
-          <div className="mt-3 text-2xl font-bold text-foreground">+{newAdvertisersCount}</div>
-          <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-            Joined in range
-          </span>
-        </div>
+          <div className="mt-4">
+            <div className="text-3xl font-extrabold">+{newAdvertisersCount}</div>
+            <span className="text-[11px] font-semibold text-white/80 mt-1 block">
+              Joined in selected range
+            </span>
+          </div>
+        </motion.div>
 
-        <div className="rounded-2xl border bg-card p-5 shadow-xs transition-all hover:shadow-md">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider">Platform Fee Revenue</span>
-            <Receipt className="h-4 w-4 text-emerald-500" />
+        {/* Card 5: Platform Fee Revenue (Solid Teal) */}
+        <motion.div
+          variants={itemVariants}
+          whileHover={{ y: -3, transition: { duration: 0.15 } }}
+          className="rounded-2xl bg-gradient-to-br from-teal-600 to-teal-700 text-white p-5 shadow-lg shadow-teal-600/20 border border-teal-500/30 flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between opacity-90">
+            <span className="text-xs font-bold uppercase tracking-wider">Platform Fee Revenue</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+              <Receipt className="h-4 w-4 text-white" />
+            </div>
           </div>
-          <div className="mt-3 text-2xl font-bold text-foreground font-mono">
-            {formatNaira(platformFeeRevenueCents)}
+          <div className="mt-4">
+            <div className="text-2xl font-extrabold font-mono">{formatNaira(platformFeeRevenueCents)}</div>
+            <span className="text-[11px] font-semibold text-white/80 mt-1 block">
+              7.5% Base Take Rate
+            </span>
           </div>
-          <span className="text-[11px] text-muted-foreground">7.5% Base Take Rate</span>
-        </div>
+        </motion.div>
 
-        <div className="rounded-2xl border bg-card p-5 shadow-xs transition-all hover:shadow-md">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider">Tax Revenue (VAT)</span>
-            <Receipt className="h-4 w-4 text-sky-500" />
+        {/* Card 6: Tax Revenue (Solid Sky) */}
+        <motion.div
+          variants={itemVariants}
+          whileHover={{ y: -3, transition: { duration: 0.15 } }}
+          className="rounded-2xl bg-gradient-to-br from-sky-600 to-sky-700 text-white p-5 shadow-lg shadow-sky-600/20 border border-sky-500/30 flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between opacity-90">
+            <span className="text-xs font-bold uppercase tracking-wider">Tax Revenue (VAT)</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+              <Receipt className="h-4 w-4 text-white" />
+            </div>
           </div>
-          <div className="mt-3 text-2xl font-bold text-foreground font-mono">
-            {formatNaira(taxRevenueCents)}
+          <div className="mt-4">
+            <div className="text-2xl font-extrabold font-mono">{formatNaira(taxRevenueCents)}</div>
+            <span className="text-[11px] font-semibold text-white/80 mt-1 block">
+              7.5% Standard VAT
+            </span>
           </div>
-          <span className="text-[11px] text-muted-foreground">7.5% Standard VAT</span>
-        </div>
+        </motion.div>
 
-        <div className="rounded-2xl border bg-card p-5 shadow-xs transition-all hover:shadow-md">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider">Funding Volume</span>
-            <ArrowUpRight className="h-4 w-4 text-emerald-500" />
+        {/* Card 7: Funding Volume (Solid Blue) */}
+        <motion.div
+          variants={itemVariants}
+          whileHover={{ y: -3, transition: { duration: 0.15 } }}
+          className="rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 text-white p-5 shadow-lg shadow-blue-600/20 border border-blue-500/30 flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between opacity-90">
+            <span className="text-xs font-bold uppercase tracking-wider">Funding Volume</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+              <ArrowUpRight className="h-4 w-4 text-white" />
+            </div>
           </div>
-          <div className="mt-3 text-2xl font-bold text-foreground font-mono">
-            {formatNaira(fundingVolumeCents)}
+          <div className="mt-4">
+            <div className="text-2xl font-extrabold font-mono">{formatNaira(fundingVolumeCents)}</div>
+            <span className="text-[11px] font-semibold text-white/80 mt-1 block">
+              Bank Wire Inflows
+            </span>
           </div>
-          <span className="text-[11px] text-muted-foreground">Bank Wire Inflows</span>
-        </div>
+        </motion.div>
 
-        <div className="rounded-2xl border bg-card p-5 shadow-xs transition-all hover:shadow-md">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-semibold uppercase tracking-wider">Withdrawal Volume</span>
-            <RotateCcw className="h-4 w-4 text-amber-500" />
+        {/* Card 8: Withdrawal Volume (Solid Amber) */}
+        <motion.div
+          variants={itemVariants}
+          whileHover={{ y: -3, transition: { duration: 0.15 } }}
+          className="rounded-2xl bg-gradient-to-br from-amber-600 to-amber-700 text-white p-5 shadow-lg shadow-amber-600/20 border border-amber-500/30 flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between opacity-90">
+            <span className="text-xs font-bold uppercase tracking-wider">Withdrawal Volume</span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+              <RotateCcw className="h-4 w-4 text-white" />
+            </div>
           </div>
-          <div className="mt-3 text-2xl font-bold text-foreground font-mono">
-            {formatNaira(withdrawalVolumeCents)}
+          <div className="mt-4">
+            <div className="text-2xl font-extrabold font-mono">{formatNaira(withdrawalVolumeCents)}</div>
+            <span className="text-[11px] font-semibold text-white/80 mt-1 block">
+              Approved Payouts
+            </span>
           </div>
-          <span className="text-[11px] text-muted-foreground">Approved Payouts</span>
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
 
-      {/* Attention Queues Panel */}
+      {/* Operational Attention Queues Panel */}
       <div className="space-y-4">
         <div>
           <h2 className="text-lg font-bold text-foreground">Operational Attention Queues</h2>
@@ -222,7 +315,7 @@ export function DashboardPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Queue 1: Pending Campaigns (campaigns.view / campaigns.approve) */}
+          {/* Queue 1: Pending Campaigns */}
           {canViewCampaigns && (
             <div className="rounded-2xl border bg-card p-6 shadow-xs flex flex-col justify-between space-y-4">
               <div className="flex items-center justify-between border-b pb-4">
@@ -275,7 +368,7 @@ export function DashboardPage() {
             </div>
           )}
 
-          {/* Queue 2: Sync-Failed Campaigns (campaigns.view) */}
+          {/* Queue 2: Sync-Failed Campaigns */}
           {canViewCampaigns && (
             <div className="rounded-2xl border bg-card p-6 shadow-xs flex flex-col justify-between space-y-4">
               <div className="flex items-center justify-between border-b pb-4">
@@ -328,7 +421,7 @@ export function DashboardPage() {
             </div>
           )}
 
-          {/* Queue 3: Pending Withdrawals (withdrawals.review) */}
+          {/* Queue 3: Pending Withdrawals */}
           {canReviewWithdrawals && (
             <div className="rounded-2xl border bg-card p-6 shadow-xs flex flex-col justify-between space-y-4">
               <div className="flex items-center justify-between border-b pb-4">
@@ -382,7 +475,7 @@ export function DashboardPage() {
             </div>
           )}
 
-          {/* Queue 4: Open Support Tickets (support.manage) */}
+          {/* Queue 4: Open Support Tickets */}
           {canManageSupport && (
             <div className="rounded-2xl border bg-card p-6 shadow-xs flex flex-col justify-between space-y-4">
               <div className="flex items-center justify-between border-b pb-4">

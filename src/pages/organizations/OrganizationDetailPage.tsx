@@ -14,6 +14,7 @@ import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { formatNaira, formatDateTime, centsToMajor, majorToCents } from '@/lib/formatters';
 
@@ -39,6 +40,11 @@ export function OrganizationDetailPage() {
   const [isCreditModalOpen, setIsCreditModalOpen] = useState(false);
   const [newCreditLimitMajor, setNewCreditLimitMajor] = useState(centsToMajor(org.credit_limit_cents));
   const [confirmStep, setConfirmStep] = useState(false);
+
+  // Confirmation Modals State
+  const [confirmSuspendOpen, setConfirmSuspendOpen] = useState(false);
+  const [confirmBillingOpen, setConfirmBillingOpen] = useState(false);
+  const [voidInvoiceId, setVoidInvoiceId] = useState<string | null>(null);
 
   const handleOpenCreditModal = () => {
     setNewCreditLimitMajor(centsToMajor(org.credit_limit_cents));
@@ -95,9 +101,7 @@ export function OrganizationDetailPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  toggleOrgBillingMode(org.id, org.billing_mode === 'wallet' ? 'invoice' : 'wallet')
-                }
+                onClick={() => setConfirmBillingOpen(true)}
                 className="text-xs"
               >
                 Switch to {org.billing_mode === 'wallet' ? 'Invoice' : 'Wallet'} Mode
@@ -106,7 +110,7 @@ export function OrganizationDetailPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => toggleOrgSuspension(org.id)}
+                onClick={() => setConfirmSuspendOpen(true)}
                 className={`text-xs gap-1 ${
                   org.status === 'active'
                     ? 'border-rose-500/30 text-rose-600 hover:bg-rose-500/10'
@@ -222,7 +226,7 @@ export function OrganizationDetailPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => voidInvoice(inv.id)}
+                          onClick={() => setVoidInvoiceId(inv.id)}
                           className="h-7 text-xs border-rose-500/30 text-rose-600 hover:bg-rose-500/10"
                         >
                           Void Invoice
@@ -244,7 +248,7 @@ export function OrganizationDetailPage() {
         </Table>
       </div>
 
-      {/* Edit Credit Limit Sensitive Action Modal */}
+      {/* Edit Credit Limit Modal */}
       <Modal
         isOpen={isCreditModalOpen}
         onClose={() => setIsCreditModalOpen(false)}
@@ -290,6 +294,45 @@ export function OrganizationDetailPage() {
           </div>
         </form>
       </Modal>
+
+      {/* Confirmation Modal for Suspension */}
+      <ConfirmModal
+        isOpen={confirmSuspendOpen}
+        onClose={() => setConfirmSuspendOpen(false)}
+        onConfirm={() => toggleOrgSuspension(org.id)}
+        title={org.status === 'active' ? `Suspend Organization: ${org.name}` : `Unsuspend Organization: ${org.name}`}
+        description={
+          org.status === 'active'
+            ? 'Are you sure you want to suspend this organization? Active campaigns will be paused and ad serving disabled.'
+            : 'Are you sure you want to reinstate and unsuspend this organization?'
+        }
+        variant={org.status === 'active' ? 'danger' : 'info'}
+        confirmText={org.status === 'active' ? 'Confirm Suspension' : 'Confirm Unsuspension'}
+      />
+
+      {/* Confirmation Modal for Billing Mode */}
+      <ConfirmModal
+        isOpen={confirmBillingOpen}
+        onClose={() => setConfirmBillingOpen(false)}
+        onConfirm={() => toggleOrgBillingMode(org.id, org.billing_mode === 'wallet' ? 'invoice' : 'wallet')}
+        title="Switch Organization Billing Mode"
+        description={`Are you sure you want to switch ${org.name} to ${
+          org.billing_mode === 'wallet' ? 'Invoice' : 'Wallet'
+        } mode?`}
+        variant="warning"
+        confirmText="Switch Billing Mode"
+      />
+
+      {/* Confirmation Modal for Void Invoice */}
+      <ConfirmModal
+        isOpen={!!voidInvoiceId}
+        onClose={() => setVoidInvoiceId(null)}
+        onConfirm={() => voidInvoiceId && voidInvoice(voidInvoiceId)}
+        title="Void Unpaid Invoice"
+        description="Are you sure you want to mark this invoice as void? This action is irreversible."
+        variant="danger"
+        confirmText="Void Invoice"
+      />
     </div>
   );
 }
