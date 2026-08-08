@@ -20,14 +20,14 @@ interface QueueSection<T> {
 export interface PendingCampaignQueueItem {
   uuid: string;
   name: string;
-  organization_id: number;
+  user_id: number;
   created_at: string;
 }
 
 export interface SyncFailedCampaignQueueItem {
   uuid: string;
   name: string;
-  organization_id: number;
+  user_id: number;
   updated_at: string;
 }
 
@@ -42,7 +42,7 @@ export interface OpenTicketQueueItem {
   uuid: string;
   subject: string;
   priority: 'low' | 'normal' | 'high' | 'urgent';
-  organization_id: number;
+  opened_by_user_id: number;
   created_at: string;
 }
 

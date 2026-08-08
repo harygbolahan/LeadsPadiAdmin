@@ -329,7 +329,7 @@ export function DashboardPage() {
                       <div className="truncate pr-2">
                         <span className="font-semibold text-foreground block truncate">{campaign.name}</span>
                         <span className="text-muted-foreground text-[11px]">
-                          Org #{campaign.organization_id} • {formatDate(campaign.created_at)}
+                          User #{campaign.user_id} • {formatDate(campaign.created_at)}
                         </span>
                       </div>
                     </Link>
@@ -378,7 +378,7 @@ export function DashboardPage() {
                     >
                       <div className="truncate pr-2">
                         <span className="font-semibold text-foreground block truncate">{campaign.name}</span>
-                        <span className="text-muted-foreground text-[11px]">Org #{campaign.organization_id}</span>
+                        <span className="text-muted-foreground text-[11px]">User #{campaign.user_id}</span>
                       </div>
                       <Badge variant="destructive">Retry Needed</Badge>
                     </Link>
@@ -477,7 +477,7 @@ export function DashboardPage() {
                     >
                       <div className="truncate pr-2">
                         <span className="font-semibold text-foreground block truncate">{ticket.subject}</span>
-                        <span className="text-muted-foreground text-[11px]">Org #{ticket.organization_id}</span>
+                        <span className="text-muted-foreground text-[11px]">User #{ticket.opened_by_user_id}</span>
                       </div>
                       <Badge variant={ticket.priority === 'urgent' ? 'destructive' : 'warning'}>
                         {ticket.priority}

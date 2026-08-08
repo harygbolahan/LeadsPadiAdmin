@@ -109,7 +109,7 @@ export function CouponsPage() {
       value: type === 'fixed_bonus' ? majorToCents(value) : Number(value),
       min_funding_cents: majorToCents(minFundingMajor),
       max_redemptions: Number(maxTotal),
-      max_redemptions_per_organization: Number(maxPerOrg),
+      max_redemptions_per_user: Number(maxPerOrg),
       starts_at: new Date(startsAt).toISOString(),
       expires_at: new Date(expiresAt).toISOString(),
       is_enabled: enabled,
@@ -205,7 +205,7 @@ export function CouponsPage() {
                   {c.min_funding_cents ? formatNaira(c.min_funding_cents) : 'None'}
                 </TableCell>
                 <TableCell className="text-xs font-medium">
-                  Max {c.max_redemptions ?? '∞'} total (max {c.max_redemptions_per_organization ?? 1}/org)
+                  Max {c.max_redemptions ?? '∞'} total (max {c.max_redemptions_per_user ?? 1}/user)
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground">
                   {formatDate(c.starts_at)} → {formatDate(c.expires_at)}
@@ -328,7 +328,7 @@ export function CouponsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">Max Per Org</label>
+              <label className="block text-xs font-semibold text-foreground mb-1">Max Per User</label>
               <input
                 type="number"
                 value={maxPerOrg}

@@ -44,8 +44,8 @@ export function useAdjustWallet() {
     onSuccess: (_, { uuid }) => {
       queryClient.invalidateQueries({ queryKey: ['admin-wallet', uuid] });
       queryClient.invalidateQueries({ queryKey: ['admin-wallet-transactions', uuid] });
-      queryClient.invalidateQueries({ queryKey: ['admin-organizations'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-organization'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-user'] });
     },
   });
 }
@@ -217,7 +217,7 @@ export interface CreateCouponPayload {
   value: number;
   min_funding_cents?: number;
   max_redemptions?: number;
-  max_redemptions_per_organization?: number;
+  max_redemptions_per_user?: number;
   starts_at?: string;
   expires_at?: string;
   is_enabled?: boolean;

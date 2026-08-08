@@ -44,7 +44,7 @@ export function TicketListPage() {
             Support Tickets Directory
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Manage inquiry tickets submitted by corporate advertiser organizations.
+            Manage inquiry tickets submitted by advertiser users.
           </p>
         </div>
       </div>

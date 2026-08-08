@@ -50,7 +50,7 @@ export function RefundRequestsPage() {
         <TableHeader>
           <TableRow>
             <TableHead>Funding Reference</TableHead>
-            <TableHead>Organization</TableHead>
+            <TableHead>User</TableHead>
             <TableHead>Gross Amount</TableHead>
             <TableHead>Refunded</TableHead>
             <TableHead>Refund Status</TableHead>
@@ -76,7 +76,7 @@ export function RefundRequestsPage() {
                 <TableCell className="font-mono text-xs font-semibold text-foreground">
                   {r.provider_reference ?? r.uuid}
                 </TableCell>
-                <TableCell className="text-xs font-medium">{r.wallet?.organization?.name ?? `Wallet #${r.wallet_id}`}</TableCell>
+                <TableCell className="text-xs font-medium">{r.wallet?.user?.name ?? `Wallet #${r.wallet_id}`}</TableCell>
                 <TableCell className="font-mono text-xs font-bold">{formatNaira(r.gross_amount_cents)}</TableCell>
                 <TableCell className="font-mono text-xs font-bold text-rose-600 dark:text-rose-400">
                   {formatNaira(r.refunded_amount_cents)}

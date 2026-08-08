@@ -93,13 +93,13 @@ export function WalletDetailPage() {
   return (
     <div className="space-y-8">
       {/* Back link */}
-      {wallet.organization && (
+      {wallet.user && (
         <Link
-          to={`/admin/organizations/${wallet.organization.uuid}`}
+          to={`/admin/users/${wallet.user.uuid}`}
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-medium"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to {wallet.organization.name} Profile
+          Back to {wallet.user.name} Profile
         </Link>
       )}
 
@@ -112,7 +112,7 @@ export function WalletDetailPage() {
             </div>
             <div>
               <div className="flex items-center gap-3">
-                <h1 className="text-xl font-bold text-foreground">{wallet.organization?.name ?? 'Organization'} Wallet Ledger</h1>
+                <h1 className="text-xl font-bold text-foreground">{wallet.user?.name ?? 'User'} Wallet Ledger</h1>
                 {wallet.is_frozen && <Badge variant="destructive">Frozen</Badge>}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
@@ -246,7 +246,7 @@ export function WalletDetailPage() {
       <Modal
         isOpen={isAdjustModalOpen}
         onClose={() => setIsAdjustModalOpen(false)}
-        title="Adjust Organization Wallet Balance"
+        title="Adjust User Wallet Balance"
         description="Manually credit or debit ledger funds. A mandatory reason (10–500 chars) is logged to audit trails."
       >
         <form onSubmit={handleAdjustSubmit} className="space-y-4 pt-2">

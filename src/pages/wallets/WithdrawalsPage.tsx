@@ -63,7 +63,7 @@ export function WithdrawalsPage() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Organization</TableHead>
+            <TableHead>User</TableHead>
             <TableHead>Requested Amount</TableHead>
             <TableHead>Destination</TableHead>
             <TableHead>Status</TableHead>
@@ -87,7 +87,7 @@ export function WithdrawalsPage() {
           ) : (
             withdrawals.map((w) => (
               <TableRow key={w.uuid}>
-                <TableCell className="text-xs font-medium">{w.wallet?.organization?.name ?? `Wallet #${w.wallet_id}`}</TableCell>
+                <TableCell className="text-xs font-medium">{w.wallet?.user?.name ?? `Wallet #${w.wallet_id}`}</TableCell>
                 <TableCell className="font-mono text-xs font-bold text-foreground">
                   {formatNaira(w.amount_cents)}
                 </TableCell>

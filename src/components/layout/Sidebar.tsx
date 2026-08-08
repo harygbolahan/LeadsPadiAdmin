@@ -5,7 +5,7 @@ import {
   LayoutDashboard,
   Megaphone,
   Layers,
-  Building2,
+  Users,
   Wallet,
   Receipt,
   RotateCcw,
@@ -52,7 +52,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     groupName: 'Advertisers & Wallets',
     items: [
-      { label: 'Organizations', to: '/admin/organizations', icon: Building2, permission: 'advertisers.view' },
+      { label: 'Users', to: '/admin/users', icon: Users, permission: 'users.view' },
       { label: 'Wallet Fundings', to: '/admin/wallet-fundings', icon: Wallet, permission: 'wallets.view' },
       { label: 'Withdrawals Queue', to: '/admin/withdrawals', icon: Receipt, permission: 'withdrawals.review' },
       { label: 'Refund Requests', to: '/admin/refund-requests', icon: RotateCcw, permission: 'wallets.view' },

@@ -1,8 +1,8 @@
 export type Permission =
   | 'campaigns.approve'
   | 'campaigns.view'
-  | 'advertisers.view'
-  | 'advertisers.manage'
+  | 'users.view'
+  | 'users.manage'
   | 'wallets.view'
   | 'wallets.adjust'
   | 'withdrawals.review'
@@ -16,8 +16,8 @@ export type Permission =
 export const ALL_PERMISSIONS: { key: Permission; label: string; description: string }[] = [
   { key: 'campaigns.view', label: 'View Campaigns', description: 'Can view campaigns and assets' },
   { key: 'campaigns.approve', label: 'Approve Campaigns', description: 'Can approve or reject campaigns and assets' },
-  { key: 'advertisers.view', label: 'View Advertisers', description: 'Can view advertiser organizations' },
-  { key: 'advertisers.manage', label: 'Manage Advertisers', description: 'Can suspend orgs, change billing mode, edit credit limits' },
+  { key: 'users.view', label: 'View Users', description: 'Can view advertiser user accounts' },
+  { key: 'users.manage', label: 'Manage Users', description: 'Can suspend users, change billing mode, edit credit limits' },
   { key: 'wallets.view', label: 'View Wallets', description: 'Can view wallet balances and transactions' },
   { key: 'wallets.adjust', label: 'Adjust Wallets', description: 'Can credit/debit balances and freeze wallets' },
   { key: 'withdrawals.review', label: 'Review Withdrawals', description: 'Can approve, reject, or mark paid withdrawals' },
@@ -72,7 +72,7 @@ export interface WalletTransactionRaw {
 export interface Wallet {
   id: number;
   uuid: string;
-  organization_id: number;
+  user_id: number;
   currency_code: string;
   available_balance_cents: number;
   reserved_balance_cents: number;
@@ -81,28 +81,24 @@ export interface Wallet {
   is_frozen: boolean;
   created_at: string;
   updated_at: string;
-  organization?: Organization;
+  user?: AdminUserDetail;
   /** Raw dump of the 10 most recent transactions, nested-in-show shape — see WalletTransaction for the dedicated-endpoint shape, they differ. */
   transactions?: WalletTransactionRaw[];
 }
 
-export interface OrganizationMember {
+/**
+ * Raw Eloquent dump — GET /admin/users, GET /admin/users/{user}, and the credit-limit
+ * patch all return this shape (id is the internal int PK, use uuid for route params).
+ * The billing/company fields used to live on the now-removed Organization model —
+ * they were merged directly onto User in the org-removal migration, one advertiser
+ * account per person.
+ */
+export interface AdminUserDetail {
   id: number;
   uuid: string;
   name: string;
   email: string;
-  pivot: {
-    role: 'owner' | 'admin' | 'member';
-    joined_at: string;
-  };
-}
-
-/** Raw Eloquent dump — GET /organizations, GET /organizations/{uuid}, and the credit-limit patch all return this shape (id is the internal int PK, use uuid for route params). */
-export interface Organization {
-  id: number;
-  uuid: string;
-  name: string;
-  slug: string;
+  phone: string | null;
   billing_mode: 'wallet' | 'invoice';
   invoice_credit_limit_cents: number | null;
   currency_code: string;
@@ -111,27 +107,30 @@ export interface Organization {
   tax_id: string | null;
   trust_level: string;
   is_suspended: boolean;
+  email_verified_at: string | null;
+  last_login_at: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
   wallet?: Wallet;
+  /** Active campaigns only (list/show both filter to `status = active`) — not a total count. */
   campaigns_count?: number;
-  members_count?: number;
+  /** Issued invoices only (`show` filters to `status = issued`) — absent on the list endpoint. */
   invoices_count?: number;
-  members?: OrganizationMember[];
 }
 
-/** Curated OrganizationResource — suspend/unsuspend/billing-mode return this instead of the raw shape above; `id` here IS the uuid. */
-export interface OrganizationResource {
+/** Curated UserResource — suspend/unsuspend/billing-mode return this instead of the raw shape above; `id` here IS the uuid, and it omits company/trust/credit-limit/wallet fields the raw dump has. */
+export interface AdminUserActionResult {
   id: string;
   name: string;
-  slug: string;
+  email: string;
+  phone: string | null;
+  email_verified_at: string | null;
+  two_factor_enabled: boolean;
   currency_code: string;
   billing_mode: 'wallet' | 'invoice';
   is_suspended: boolean;
-  company_registration_number: string | null;
-  company_address: string | null;
-  tax_id: string | null;
+  last_login_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -220,7 +219,7 @@ export interface Campaign {
   description: string | null;
   status: CampaignStatus;
   campaign_type: CampaignType;
-  organization_id: string;
+  user_id: string;
   target_units: number;
   completed_units: number;
   unit_price_cents: number;
@@ -277,7 +276,7 @@ export interface WalletFunding {
   completed_at: string | null;
   created_at: string;
   updated_at: string;
-  wallet?: Wallet & { organization?: Organization };
+  wallet?: Wallet;
   initiatedBy?: { id: number; uuid: string; name: string; email: string };
 }
 
@@ -296,7 +295,7 @@ export interface Withdrawal {
   paid_at: string | null;
   created_at: string;
   updated_at: string;
-  wallet?: Wallet & { organization?: Organization };
+  wallet?: Wallet;
   requestedBy?: { id: number; uuid: string; name: string; email: string };
   reviewedByAdmin?: { id: number; name: string; email: string } | null;
 }
@@ -335,7 +334,7 @@ export interface Coupon {
   value: string;
   min_funding_cents: number | null;
   max_redemptions: number | null;
-  max_redemptions_per_organization: number | null;
+  max_redemptions_per_user: number | null;
   starts_at: string | null;
   expires_at: string | null;
   is_enabled: boolean;
@@ -393,7 +392,7 @@ export interface TicketMessage {
 
 export interface SupportTicket {
   id: string;
-  organization_id: string;
+  user_id: string;
   subject: string;
   priority: TicketPriority;
   status: TicketStatus;

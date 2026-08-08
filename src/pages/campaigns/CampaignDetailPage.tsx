@@ -5,7 +5,7 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
-  Building2,
+  User,
   Sparkles,
 } from 'lucide-react';
 import {
@@ -226,11 +226,11 @@ export function CampaignDetailPage() {
         {/* Metadata Details Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t text-xs">
           <div className="flex items-center gap-3">
-            <Building2 className="h-4 w-4 text-primary" />
+            <User className="h-4 w-4 text-primary" />
             <div>
-              <span className="text-muted-foreground block text-[11px]">Organization</span>
-              <Link to={`/admin/organizations/${campaign.organization_id}`} className="font-semibold text-foreground hover:text-primary">
-                View Organization →
+              <span className="text-muted-foreground block text-[11px]">Advertiser</span>
+              <Link to={`/admin/users/${campaign.user_id}`} className="font-semibold text-foreground hover:text-primary">
+                View User →
               </Link>
             </div>
           </div>
@@ -357,7 +357,7 @@ export function CampaignDetailPage() {
         isOpen={isRejectModalOpen}
         onClose={() => setIsRejectModalOpen(false)}
         title="Reject Campaign Submission"
-        description="Provide a clear rejection reason for the advertiser organization (5–1000 characters)."
+        description="Provide a clear rejection reason for the advertiser (5–1000 characters)."
       >
         <form onSubmit={handleCampaignRejectSubmit} className="space-y-4 pt-2">
           {rejectError && (

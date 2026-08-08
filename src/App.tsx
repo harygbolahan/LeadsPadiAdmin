@@ -18,8 +18,8 @@ import { CampaignListPage } from '@/pages/campaigns/CampaignListPage';
 import { CampaignDetailPage } from '@/pages/campaigns/CampaignDetailPage';
 import { SyncFailedPage } from '@/pages/campaigns/SyncFailedPage';
 import { CampaignTypesPage } from '@/pages/campaigns/CampaignTypesPage';
-import { OrganizationListPage } from '@/pages/organizations/OrganizationListPage';
-import { OrganizationDetailPage } from '@/pages/organizations/OrganizationDetailPage';
+import { UserListPage } from '@/pages/users/UserListPage';
+import { UserDetailPage } from '@/pages/users/UserDetailPage';
 import { WalletDetailPage } from '@/pages/wallets/WalletDetailPage';
 import { WalletFundingsPage } from '@/pages/wallets/WalletFundingsPage';
 import { WithdrawalsPage } from '@/pages/wallets/WithdrawalsPage';
@@ -69,8 +69,8 @@ export function App() {
             <Route path="/admin/campaign-types" element={<CampaignTypesPage />} />
 
             {/* Advertisers & Wallets */}
-            <Route path="/admin/organizations" element={<OrganizationListPage />} />
-            <Route path="/admin/organizations/:id" element={<OrganizationDetailPage />} />
+            <Route path="/admin/users" element={<UserListPage />} />
+            <Route path="/admin/users/:id" element={<UserDetailPage />} />
             <Route path="/admin/wallets/:id" element={<WalletDetailPage />} />
             <Route path="/admin/wallet-fundings" element={<WalletFundingsPage />} />
             <Route path="/admin/withdrawals" element={<WithdrawalsPage />} />
