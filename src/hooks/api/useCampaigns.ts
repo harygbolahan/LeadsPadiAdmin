@@ -1,0 +1,174 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiClient, type ApiEnvelope, type ApiListEnvelope } from '@/lib/apiClient';
+import type { Campaign, CampaignAssetReviewResult, CampaignFieldsSchema, CampaignType } from '@/types/admin';
+
+// ---- Campaign Types (settings.manage) ----
+
+export function useCampaignTypes() {
+  return useQuery({
+    queryKey: ['admin-campaign-types'],
+    queryFn: async () => (await apiClient.get<ApiEnvelope<CampaignType[]>>('/campaign-types')).data,
+  });
+}
+
+export interface CampaignTypePayload {
+  slug: string;
+  platform: string;
+  action: string;
+  display_name: string;
+  description?: string | null;
+  icon?: string | null;
+  unit_label: string;
+  default_unit_price_cents: number;
+  min_unit_price_cents: number;
+  max_unit_price_cents: number;
+  required_fields_schema?: CampaignFieldsSchema | null;
+  requires_asset?: boolean;
+  sort_order?: number;
+}
+
+export function useCreateCampaignType() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CampaignTypePayload) =>
+      apiClient.post<ApiEnvelope<CampaignType>>('/campaign-types', payload).then((r) => r.data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] }),
+  });
+}
+
+export function useUpdateCampaignType() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Partial<CampaignTypePayload> }) =>
+      apiClient.patch<ApiEnvelope<CampaignType>>(`/campaign-types/${id}`, payload).then((r) => r.data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] }),
+  });
+}
+
+export function useDisableCampaignType() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiClient.post<ApiEnvelope<CampaignType>>(`/campaign-types/${id}/disable`).then((r) => r.data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] }),
+  });
+}
+
+// ---- Moderation Queue (campaigns.view) ----
+
+export interface CampaignListParams {
+  status?: string;
+  sort?: string;
+  direction?: 'asc' | 'desc';
+  page?: number;
+  per_page?: number;
+}
+
+export function useCampaignsList(params: CampaignListParams) {
+  const search = new URLSearchParams();
+  if (params.status) search.set('status', params.status);
+  if (params.sort) search.set('sort', params.sort);
+  if (params.direction) search.set('direction', params.direction);
+  if (params.page) search.set('page', String(params.page));
+  if (params.per_page) search.set('per_page', String(params.per_page));
+
+  return useQuery({
+    queryKey: ['admin-campaigns-list', params],
+    queryFn: () => apiClient.get<ApiListEnvelope<Campaign>>(`/campaigns?${search.toString()}`),
+    placeholderData: (prev) => prev,
+  });
+}
+
+/**
+ * GET /admin/campaigns/{campaign} 500s unconditionally (missing `syncs()` relation
+ * server-side — see campaigns.md). There is no working single-campaign detail fetch,
+ * so callers that only have a uuid (e.g. a direct URL visit or a dashboard queue link)
+ * fall back to pulling a large unfiltered page of the moderation list and searching it
+ * client-side. Uses its own query key — never share a query key between a flat-array
+ * fetch like this and the paginated envelope `useCampaignsList` returns.
+ */
+export function useCampaignLookup(uuid: string | undefined) {
+  return useQuery({
+    queryKey: ['admin-campaign-lookup', uuid],
+    queryFn: async () => {
+      const { data } = await apiClient.get<ApiListEnvelope<Campaign>>('/campaigns?per_page=100');
+      return data.find((c) => c.id === uuid) ?? null;
+    },
+    enabled: !!uuid,
+  });
+}
+
+export function useApproveCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiClient.post<ApiEnvelope<Campaign>>(`/campaigns/${id}/approve`).then((r) => r.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-campaign-lookup'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard-queues'] });
+    },
+  });
+}
+
+export function useRejectCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      apiClient.post<ApiEnvelope<Campaign>>(`/campaigns/${id}/reject`, { reason }).then((r) => r.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-campaign-lookup'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard-queues'] });
+    },
+  });
+}
+
+export function useCancelCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiClient.post<ApiEnvelope<Campaign>>(`/campaigns/${id}/cancel`).then((r) => r.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-campaign-lookup'] });
+    },
+  });
+}
+
+// ---- Asset Review (campaigns.approve) ----
+
+export function useReviewAsset() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ assetId, status, rejection_reason }: { assetId: string; status: 'approved' | 'rejected'; rejection_reason?: string }) =>
+      apiClient
+        .post<ApiEnvelope<CampaignAssetReviewResult>>(`/campaign-assets/${assetId}/review`, { status, rejection_reason })
+        .then((r) => r.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-campaign-lookup'] });
+    },
+  });
+}
+
+// ---- Sync Retry (campaigns.approve) ----
+
+export function useSyncFailedCampaigns(cursor?: string) {
+  const search = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  return useQuery({
+    queryKey: ['admin-campaigns-sync-failed', cursor],
+    queryFn: () => apiClient.get<ApiListEnvelope<Campaign>>(`/campaigns/sync-failed${search}`),
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useRetrySync() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiClient.post<ApiEnvelope<Campaign>>(`/campaigns/${id}/retry-sync`).then((r) => r.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-campaigns-sync-failed'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard-queues'] });
+    },
+  });
+}

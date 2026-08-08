@@ -1,175 +1,120 @@
 import React, { useState } from 'react';
-import { Wallet, ExternalLink } from 'lucide-react';
-import { useAdminStore } from '@/stores/useAdminStore';
+import { Wallet, AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { useConfirmFunding, useRejectFunding } from '@/hooks/api/useWallets';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
-import { Modal } from '@/components/ui/Modal';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { formatNaira, formatDateTime } from '@/lib/formatters';
+import { ApiError } from '@/lib/apiClient';
+import type { WalletFunding } from '@/types/admin';
 
 export function WalletFundingsPage() {
-  const fundings = useAdminStore((s) => s.fundings);
-  const confirmFunding = useAdminStore((s) => s.confirmFunding);
-  const rejectFunding = useAdminStore((s) => s.rejectFunding);
   const canAdjust = useAdminPermission('wallets.adjust');
+  const confirmFunding = useConfirmFunding();
+  const rejectFunding = useRejectFunding();
 
-  const [selectedProofUrl, setSelectedProofUrl] = useState<string | null>(null);
-  const [rejectId, setRejectId] = useState<string | null>(null);
-  const [rejectReason, setRejectReason] = useState('');
+  const [lookupUuid, setLookupUuid] = useState('');
+  const [result, setResult] = useState<WalletFunding | null>(null);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleRejectSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!rejectId) return;
-    rejectFunding(rejectId, rejectReason);
-    setRejectId(null);
-    setRejectReason('');
+  const handleConfirm = async () => {
+    setErrorMsg('');
+    try {
+      setResult(await confirmFunding.mutateAsync(lookupUuid.trim()));
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
+  };
+
+  const handleReject = async () => {
+    setErrorMsg('');
+    try {
+      setResult(await rejectFunding.mutateAsync(lookupUuid.trim()));
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
   };
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+          <Wallet className="h-6 w-6 text-primary" />
+          Wallet Funding Confirmation
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Manually confirm or reject a pending bank-transfer wallet funding by its reference UUID.
+        </p>
+      </div>
+
+      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-start gap-3 text-xs text-amber-700 dark:text-amber-300">
+        <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Wallet className="h-6 w-6 text-primary" />
-            Wallet Funding Proofs Queue
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Review and confirm manual bank wire transfer receipts submitted by advertisers.
-          </p>
+          <strong className="block">No list endpoint exists for pending fundings.</strong>
+          The admin API only exposes confirm/reject actions on a known funding UUID, not a queue you can browse — get
+          the UUID from the advertiser's support ticket, funding reference, or another source, then act on it here.
         </div>
       </div>
 
-      {/* Table */}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Wire Reference</TableHead>
-            <TableHead>Organization</TableHead>
-            <TableHead>Deposit Amount (₦)</TableHead>
-            <TableHead>Wire Proof Document</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Submitted Date</TableHead>
-            <TableHead className="text-right">Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {fundings.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                No funding proofs submitted.
-              </TableCell>
-            </TableRow>
-          ) : (
-            fundings.map((f) => (
-              <TableRow key={f.id}>
-                <TableCell className="font-mono font-semibold text-foreground">{f.reference}</TableCell>
-                <TableCell className="text-xs font-medium">{f.organization_name}</TableCell>
-                <TableCell className="font-mono text-xs font-bold text-foreground">
-                  {formatNaira(f.amount_cents)}
-                </TableCell>
-                <TableCell>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelectedProofUrl(f.proof_url)}
-                    className="h-7 text-xs text-primary hover:underline gap-1"
-                  >
-                    View Receipt Image <ExternalLink className="h-3 w-3" />
-                  </Button>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={f.status === 'confirmed' ? 'success' : f.status === 'rejected' ? 'destructive' : 'warning'}>
-                    {f.status}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-xs text-muted-foreground">{formatDateTime(f.created_at)}</TableCell>
-                <TableCell className="text-right">
-                  {canAdjust && f.status === 'pending' && (
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setRejectId(f.id);
-                          setRejectReason('');
-                        }}
-                        className="h-7 text-xs border-rose-500/30 text-rose-600 hover:bg-rose-500/10"
-                      >
-                        Reject Wire
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={() => confirmFunding(f.id)}
-                        className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                      >
-                        Confirm Funds Deposit
-                      </Button>
-                    </div>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
-
-      {/* Proof Image Viewer Modal */}
-      <Modal
-        isOpen={!!selectedProofUrl}
-        onClose={() => setSelectedProofUrl(null)}
-        title="Bank Wire Proof Receipt"
-        maxWidth="lg"
-      >
-        <div className="space-y-4">
-          {selectedProofUrl && (
-            <img
-              src={selectedProofUrl}
-              alt="Proof receipt"
-              className="w-full h-80 object-cover rounded-xl border shadow-inner"
-            />
-          )}
-          <div className="flex justify-end">
-            <Button variant="outline" onClick={() => setSelectedProofUrl(null)}>
-              Close Preview
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Reject Funding Proof Modal */}
-      <Modal
-        isOpen={!!rejectId}
-        onClose={() => setRejectId(null)}
-        title="Reject Bank Transfer Proof"
-        description="Provide a rejection reason for the advertiser."
-      >
-        <form onSubmit={handleRejectSubmit} className="space-y-4 pt-2">
+      {canAdjust ? (
+        <div className="rounded-2xl border bg-card p-6 shadow-xs space-y-4 max-w-xl">
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1">
-              Rejection Reason
-            </label>
-            <textarea
-              rows={3}
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="e.g. Unreadable receipt image or wire reference mismatch..."
-              required
-              className="w-full rounded-lg border bg-background p-3 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
+            <label className="block text-xs font-semibold text-foreground mb-1">Funding UUID</label>
+            <input
+              type="text"
+              value={lookupUuid}
+              onChange={(e) => setLookupUuid(e.target.value)}
+              placeholder="e.g. 9c7e2b40-4444-4444-8888-dddddddddddd"
+              className="w-full rounded-lg border bg-background px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t">
-            <Button type="button" variant="outline" onClick={() => setRejectId(null)}>
-              Cancel
+          {errorMsg && (
+            <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600">{errorMsg}</div>
+          )}
+
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={handleConfirm}
+              disabled={!lookupUuid.trim() || confirmFunding.isPending}
+              className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              Confirm Funding
             </Button>
-            <Button type="submit" variant="destructive">
-              Confirm Rejection
+            <Button
+              variant="outline"
+              onClick={handleReject}
+              disabled={!lookupUuid.trim() || rejectFunding.isPending}
+              className="gap-1.5 border-rose-500/30 text-rose-600 hover:bg-rose-500/10"
+            >
+              <XCircle className="h-4 w-4" />
+              Reject Funding
             </Button>
           </div>
-        </form>
-      </Modal>
+
+          {result && (
+            <div className="rounded-xl border bg-muted/20 p-4 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-foreground">{result.uuid}</span>
+                <Badge variant={result.status === 'completed' ? 'success' : result.status === 'failed' ? 'destructive' : 'warning'}>
+                  {result.status}
+                </Badge>
+              </div>
+              <div className="text-muted-foreground">
+                Gross: {formatNaira(result.gross_amount_cents)} • Net: {formatNaira(result.net_amount_cents)} • Fee:{' '}
+                {formatNaira(result.fee_amount_cents)}
+              </div>
+              <div className="text-muted-foreground">
+                {result.completed_at ? `Completed ${formatDateTime(result.completed_at)}` : `Created ${formatDateTime(result.created_at)}`}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">You don't have permission to confirm or reject fundings.</p>
+      )}
     </div>
   );
 }

@@ -1,12 +1,15 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { AppLayout } from '@/components/layout/AppLayout';
+import { useAuthStore } from '@/stores/authStore';
 
 // Auth Pages
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
+import { TwoFactorSetupPage } from '@/pages/auth/TwoFactorSetupPage';
 import { ProfilePage } from '@/pages/auth/ProfilePage';
 
 // Admin Pages
@@ -40,6 +43,10 @@ const queryClient = new QueryClient({
 });
 
 export function App() {
+  useEffect(() => {
+    useAuthStore.getState().initialize();
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
@@ -48,6 +55,7 @@ export function App() {
           <Route path="/admin/login" element={<LoginPage />} />
           <Route path="/admin/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/admin/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/admin/two-factor-setup" element={<TwoFactorSetupPage />} />
 
           {/* Protected Admin Console Routes */}
           <Route element={<AppLayout />}>

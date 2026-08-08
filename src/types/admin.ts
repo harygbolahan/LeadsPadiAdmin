@@ -33,41 +33,107 @@ export interface Role {
   id: number;
   name: string;
   permissions: Permission[];
-  assigned_users_count: number;
-  is_system?: boolean;
+  /** Absent (not `0`) on the create/update-permissions responses — those paths don't eager-load the count. */
+  users_count?: number;
+  created_at?: string;
 }
 
-export interface AdminUser {
+export const SYSTEM_ROLE_NAMES = ['Super Admin', 'Finance', 'Moderator', 'Support'] as const;
+
+export type TransactionType =
+  | 'funding'
+  | 'platform_fee'
+  | 'tax'
+  | 'reservation'
+  | 'spend'
+  | 'release'
+  | 'correction'
+  | 'manual_adjustment'
+  | 'withdrawal'
+  | 'refund'
+  | 'coupon_credit';
+
+/** Raw dump nested inside GET /wallets/{wallet} — distinct shape from WalletTransactionResource returned by GET /wallets/{wallet}/transactions. */
+export interface WalletTransactionRaw {
   id: number;
+  uuid: string;
+  wallet_id: number;
+  event_reference: string;
+  type: TransactionType;
+  balance_type: 'available' | 'reserved';
+  direction: 'credit' | 'debit';
+  amount_cents: number;
+  campaign_id: number | null;
+  reason: string | null;
+  balance_after_cents: number;
+  created_at: string;
+}
+
+export interface Wallet {
+  id: number;
+  uuid: string;
+  organization_id: number;
+  currency_code: string;
+  available_balance_cents: number;
+  reserved_balance_cents: number;
+  lifetime_funded_cents: number;
+  lifetime_spent_cents: number;
+  is_frozen: boolean;
+  created_at: string;
+  updated_at: string;
+  organization?: Organization;
+  /** Raw dump of the 10 most recent transactions, nested-in-show shape — see WalletTransaction for the dedicated-endpoint shape, they differ. */
+  transactions?: WalletTransactionRaw[];
+}
+
+export interface OrganizationMember {
+  id: number;
+  uuid: string;
   name: string;
   email: string;
-  role: Role;
-  two_factor_enabled: boolean;
-  two_factor_secret?: string;
-  created_at: string;
+  pivot: {
+    role: 'owner' | 'admin' | 'member';
+    joined_at: string;
+  };
 }
 
-export interface ApiToken {
-  id: string;
-  name: string;
-  last_used_at: string | null;
-  expires_at: string | null;
-  is_current: boolean;
-  created_at: string;
-}
-
+/** Raw Eloquent dump — GET /organizations, GET /organizations/{uuid}, and the credit-limit patch all return this shape (id is the internal int PK, use uuid for route params). */
 export interface Organization {
   id: number;
+  uuid: string;
   name: string;
   slug: string;
-  member_email: string;
-  wallet_balance_cents: number;
-  credit_limit_cents: number;
   billing_mode: 'wallet' | 'invoice';
-  status: 'active' | 'suspended';
-  campaigns_count: number;
-  members_count: number;
+  invoice_credit_limit_cents: number | null;
+  currency_code: string;
+  company_registration_number: string | null;
+  company_address: string | null;
+  tax_id: string | null;
+  trust_level: string;
+  is_suspended: boolean;
   created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  wallet?: Wallet;
+  campaigns_count?: number;
+  members_count?: number;
+  invoices_count?: number;
+  members?: OrganizationMember[];
+}
+
+/** Curated OrganizationResource — suspend/unsuspend/billing-mode return this instead of the raw shape above; `id` here IS the uuid. */
+export interface OrganizationResource {
+  id: string;
+  name: string;
+  slug: string;
+  currency_code: string;
+  billing_mode: 'wallet' | 'invoice';
+  is_suspended: boolean;
+  company_registration_number: string | null;
+  company_address: string | null;
+  tax_id: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export type CampaignStatus =
@@ -82,173 +148,278 @@ export type CampaignStatus =
   | 'cancelled'
   | 'sync_failed';
 
-export interface Asset {
-  id: string;
-  type: 'image' | 'video' | 'text' | 'url';
-  url: string;
-  title: string;
-  status: 'pending' | 'approved' | 'rejected';
-  rejection_reason?: string;
+/** Only these five primitive types are accepted by the admin-side schema validator — notably no `array`, see campaigns.md's known gap. */
+export interface CampaignFieldSchema {
+  type: 'string' | 'integer' | 'number' | 'boolean' | 'url';
+  format?: string;
+  description?: string;
+  enum?: (string | number)[];
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  minimum?: number;
+  maximum?: number;
 }
 
-export interface SyncLog {
-  id: string;
-  timestamp: string;
-  status: 'success' | 'failed' | 'in_progress';
-  message: string;
-}
-
-export interface Campaign {
-  id: string;
-  title: string;
-  organization_id: number;
-  organization_name: string;
-  type_slug: string;
-  type_display_name: string;
-  platform: string;
-  unit_price_cents: number;
-  total_units: number;
-  completed_units: number;
-  total_budget_cents: number;
-  spend_cents: number;
-  status: CampaignStatus;
-  rejection_reason?: string;
-  created_at: string;
-  assets: Asset[];
-  sync_logs: SyncLog[];
+export interface CampaignFieldsSchema {
+  type: 'object';
+  required?: string[];
+  properties: Record<string, CampaignFieldSchema>;
 }
 
 export interface CampaignType {
+  id: string;
   slug: string;
   platform: string;
   action: string;
   display_name: string;
-  description: string;
-  icon: string;
+  description: string | null;
+  icon: string | null;
   unit_label: string;
   default_unit_price_cents: number;
   min_unit_price_cents: number;
   max_unit_price_cents: number;
-  required_fields_schema: string;
+  required_fields_schema: CampaignFieldsSchema | null;
   requires_asset: boolean;
+  is_enabled: boolean;
   sort_order: number;
-  enabled: boolean;
 }
 
-export interface Transaction {
+/** Curated shape nested inside a Campaign — distinct from CampaignAssetReviewResult, the raw dump the review endpoint itself returns. */
+export interface CampaignAsset {
   id: string;
-  wallet_id: number;
-  organization_id: number;
-  organization_name: string;
-  type: 'credit' | 'debit' | 'refund' | 'fee' | 'adjustment';
-  amount_cents: number;
-  description: string;
-  reference: string;
+  original_name: string;
+  mime_type: string;
+  size_bytes: number;
+  url: string;
+  review_status: 'not_required' | 'pending' | 'approved' | 'rejected';
+  reviewed_at: string | null;
   created_at: string;
 }
 
-export interface WalletFunding {
-  id: string;
-  organization_id: number;
-  organization_name: string;
-  amount_cents: number;
-  proof_url: string;
-  reference: string;
-  status: 'pending' | 'confirmed' | 'rejected';
-  rejection_reason?: string;
+/** Raw model dump returned by POST /campaign-assets/{asset}/review — id/campaign_id are internal integer PKs here, not uuids. */
+export interface CampaignAssetReviewResult {
+  id: number;
+  uuid: string;
+  campaign_id: number;
+  disk: string;
+  path: string;
+  mime_type: string;
+  size_bytes: number;
+  review_status: 'not_required' | 'pending' | 'approved' | 'rejected';
+  rejected_reason: string | null;
+  reviewed_by_admin_user_id: number | null;
+  reviewed_at: string | null;
   created_at: string;
+  updated_at: string;
 }
 
-export interface Withdrawal {
-  id: string;
-  organization_id: number;
-  organization_name: string;
-  amount_cents: number;
-  bank_name: string;
-  account_number: string;
-  account_name: string;
-  status: 'pending' | 'approved' | 'rejected' | 'paid';
-  created_at: string;
-}
-
-export interface RefundRequest {
-  id: string;
-  funding_id: string;
-  organization_name: string;
-  amount_cents: number;
-  reason: string;
-  status: 'pending' | 'approved' | 'rejected';
-  created_at: string;
-}
-
-export interface Invoice {
-  id: string;
-  organization_id: number;
-  amount_cents: number;
-  due_date: string;
-  status: 'unpaid' | 'paid' | 'void';
-  created_at: string;
-}
-
-export interface FeeComponent {
+export interface Campaign {
   id: string;
   name: string;
-  rate_percent: number;
-  enabled: boolean;
+  description: string | null;
+  status: CampaignStatus;
+  campaign_type: CampaignType;
+  organization_id: string;
+  target_units: number;
+  completed_units: number;
+  unit_price_cents: number;
+  budget_cents: number;
+  spent_cents: number;
+  fields: Record<string, unknown>;
+  starts_at: string | null;
+  ends_at: string | null;
+  approved_at: string | null;
+  cancelled_at: string | null;
+  /** Conditional — only present on the payload at all when status === 'rejected'. */
+  rejection_reason?: string;
+  assets: CampaignAsset[];
+  created_at: string;
+  updated_at: string;
+}
+
+/** GET /wallets/{wallet}/transactions (WalletTransactionResource) — distinct from WalletTransactionRaw nested inside GET /wallets/{wallet}. */
+export interface WalletTransaction {
+  id: string;
+  type: TransactionType;
+  balance_type: 'available' | 'reserved';
+  direction: 'credit' | 'debit';
+  amount_cents: number;
+  /** Integer cents despite lacking the `_cents` suffix. */
+  balance_after: number;
+  event_reference: string;
+  campaign_id: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export type FundingStatus = 'pending' | 'completed' | 'failed' | 'cancelled';
+export type RefundStatus = 'none' | 'partial' | 'full';
+
+/** Raw model dump — no dedicated Resource exists for this endpoint group. */
+export interface WalletFunding {
+  id: number;
+  uuid: string;
+  wallet_id: number;
+  payment_provider_code: string;
+  initiated_by_user_id: number;
+  gross_amount_cents: number;
+  fee_amount_cents: number;
+  net_amount_cents: number;
+  coupon_id: number | null;
+  status: FundingStatus;
+  provider_reference: string | null;
+  idempotency_key: string | null;
+  checkout_url: string | null;
+  failure_reason: string | null;
+  refunded_amount_cents: number;
+  refund_status: RefundStatus;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  wallet?: Wallet & { organization?: Organization };
+  initiatedBy?: { id: number; uuid: string; name: string; email: string };
+}
+
+export type WithdrawalStatus = 'pending' | 'approved' | 'rejected' | 'paid';
+
+export interface Withdrawal {
+  id: number;
+  uuid: string;
+  wallet_id: number;
+  requested_by_user_id: number;
+  amount_cents: number;
+  destination_details: Record<string, string>;
+  status: WithdrawalStatus;
+  reviewed_by_admin_user_id: number | null;
+  rejected_reason: string | null;
+  paid_at: string | null;
+  created_at: string;
+  updated_at: string;
+  wallet?: Wallet & { organization?: Organization };
+  requestedBy?: { id: number; uuid: string; name: string; email: string };
+  reviewedByAdmin?: { id: number; name: string; email: string } | null;
+}
+
+export type FeeRateType = 'percentage' | 'flat';
+export type FeeTriggerEvent = 'wallet_funding' | 'campaign_spend' | 'campaign_launch';
+
+export interface FeeComponent {
+  /** Primary key is the string `code`, not a uuid/id — used directly as the PATCH route param. */
+  code: string;
+  display_name: string;
+  trigger_event: FeeTriggerEvent;
+  rate_type: FeeRateType;
+  /** Decimal-cast string, e.g. "2.5000" — parse before doing math. For `rate_type: "flat"`, this is itself a cents amount, not a major-unit price. */
+  rate_value: string;
+  is_enabled: boolean;
+  updated_by_admin_user_id: number | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface TaxSetting {
-  enabled: boolean;
-  label: string;
-  rate_percent: number;
+  tax_enabled: boolean;
+  tax_label: string;
+  tax_rate_percentage: number;
 }
 
+export type CouponType = 'percentage_discount' | 'percentage_bonus' | 'fixed_bonus';
+
 export interface Coupon {
-  id: string;
+  id: number;
+  uuid: string;
   code: string;
-  type: 'percentage_discount' | 'percentage_bonus' | 'fixed_bonus';
-  value: number; // e.g. 15 for 15% or cents for fixed_bonus
-  min_funding_cents?: number;
-  max_redemptions_total: number;
-  max_redemptions_per_org: number;
-  redemptions_count: number;
-  starts_at: string;
-  expires_at: string;
-  enabled: boolean;
+  type: CouponType;
+  /** Decimal-cast string, e.g. "10.0000" — percentage for the two percentage types, cents for fixed_bonus. */
+  value: string;
+  min_funding_cents: number | null;
+  max_redemptions: number | null;
+  max_redemptions_per_organization: number | null;
+  starts_at: string | null;
+  expires_at: string | null;
+  is_enabled: boolean;
+  created_by_admin_user_id: number;
+  deleted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RevenueReportPoint {
+  date: string;
+  fee_revenue_cents: number;
+  tax_revenue_cents: number;
+  funding_volume_cents: number;
+  withdrawal_volume_cents: number;
+}
+
+export interface RevenueReport {
+  series: RevenueReportPoint[];
+  /** Empty object whenever `to` is strictly before today. */
+  today: Partial<Omit<RevenueReportPoint, 'date'>>;
+  summary: Omit<RevenueReportPoint, 'date'>;
+}
+
+export interface ReconciliationReport {
+  has_drift: boolean;
+  /** Freeform JSON written by an out-of-scope reconciliation job — shape is genuinely undocumented, render defensively. */
+  wallets_with_drift: unknown[];
+  last_checked_at: string | null;
+}
+
+export type TicketStatus = 'open' | 'pending' | 'resolved' | 'closed';
+export type TicketPriority = 'low' | 'normal' | 'high' | 'urgent';
+
+export interface TicketPersonRef {
+  id: string;
+  name: string;
+  email: string;
+}
+
+/** `id` is the admin's internal integer id, not a uuid — unlike TicketPersonRef used for `opened_by`. */
+export interface TicketAdminRef {
+  id: number;
+  name: string;
+  email: string;
 }
 
 export interface TicketMessage {
-  id: string;
-  sender_type: 'user' | 'admin';
-  sender_name: string;
-  content: string;
+  id: number;
+  author_user: TicketPersonRef | null;
+  author_admin: TicketAdminRef | null;
+  body: string;
   created_at: string;
 }
 
 export interface SupportTicket {
   id: string;
-  organization_id: number;
-  organization_name: string;
+  organization_id: string;
   subject: string;
-  priority: 'low' | 'medium' | 'high' | 'urgent';
-  status: 'open' | 'pending' | 'resolved' | 'closed';
-  assigned_admin_id?: number;
-  assigned_admin_name?: string;
+  priority: TicketPriority;
+  status: TicketStatus;
+  opened_by: TicketPersonRef;
+  assigned_to_admin: TicketAdminRef | null;
+  resolved_at: string | null;
+  /** Empty on the list endpoint — only populated by the assign/status/messages action responses. */
+  messages: TicketMessage[];
   created_at: string;
   updated_at: string;
-  messages: TicketMessage[];
 }
 
 export interface AuditLog {
-  id: string;
-  causer_type: string;
-  causer_id: string;
-  causer_name: string;
-  subject_type: string;
-  subject_id: string;
-  event: string;
-  properties_before: Record<string, any>;
-  properties_after: Record<string, any>;
+  /** Internal integer id — pass to GET /audit-logs/{entry}. */
+  id: number;
+  log_name: string;
+  /** The actual semantic action name (e.g. "role_permissions_updated") — `event` itself is almost always null in this codebase. */
+  description: string;
+  event: string | null;
+  subject_type: string | null;
+  subject_id: number | null;
+  causer_type: string | null;
+  causer_id: number | null;
+  causer_name: string | null;
+  /** Freeform JSON, shape set entirely by whoever logged the entry — `before`/`after`/`updated_keys` are common but not guaranteed. */
+  properties: Record<string, unknown>;
   created_at: string;
 }
 
@@ -256,5 +427,5 @@ export interface PlatformSetting {
   key: string;
   type: 'string' | 'boolean' | 'integer' | 'json';
   description: string;
-  value: any;
+  value: unknown;
 }

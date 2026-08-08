@@ -8,8 +8,15 @@ import {
   Edit3,
   CheckCircle2,
   Ban,
+  Users,
 } from 'lucide-react';
-import { useAdminStore } from '@/stores/useAdminStore';
+import {
+  useOrganization,
+  useSuspendOrganization,
+  useUnsuspendOrganization,
+  useUpdateBillingMode,
+  useUpdateCreditLimit,
+} from '@/hooks/api/useOrganizations';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
@@ -19,35 +26,32 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatNaira, formatDateTime, centsToMajor, majorToCents } from '@/lib/formatters';
 
 export function OrganizationDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  const orgId = Number(id);
+  const { id: uuid } = useParams<{ id: string }>();
 
-  const organizations = useAdminStore((s) => s.organizations);
-  const toggleOrgSuspension = useAdminStore((s) => s.toggleOrgSuspension);
-  const toggleOrgBillingMode = useAdminStore((s) => s.toggleOrgBillingMode);
-  const updateOrgCreditLimit = useAdminStore((s) => s.updateOrgCreditLimit);
-
-  const invoices = useAdminStore((s) => s.invoices);
-  const voidInvoice = useAdminStore((s) => s.voidInvoice);
-  const markInvoicePaid = useAdminStore((s) => s.markInvoicePaid);
+  const { data: org, isLoading } = useOrganization(uuid);
+  const suspendOrg = useSuspendOrganization();
+  const unsuspendOrg = useUnsuspendOrganization();
+  const updateBillingMode = useUpdateBillingMode();
+  const updateCreditLimit = useUpdateCreditLimit();
 
   const canManage = useAdminPermission('advertisers.manage');
-
-  const org = organizations.find((o) => o.id === orgId) || organizations[0];
-  const orgInvoices = invoices.filter((inv) => inv.organization_id === org.id);
+  const canAdjustWallet = useAdminPermission('wallets.adjust');
 
   // Credit Limit Edit Modal
   const [isCreditModalOpen, setIsCreditModalOpen] = useState(false);
-  const [newCreditLimitMajor, setNewCreditLimitMajor] = useState(centsToMajor(org.credit_limit_cents));
+  const [newCreditLimitMajor, setNewCreditLimitMajor] = useState(0);
   const [confirmStep, setConfirmStep] = useState(false);
 
   // Confirmation Modals State
   const [confirmSuspendOpen, setConfirmSuspendOpen] = useState(false);
   const [confirmBillingOpen, setConfirmBillingOpen] = useState(false);
-  const [voidInvoiceId, setVoidInvoiceId] = useState<string | null>(null);
+
+  if (isLoading || !org) {
+    return <div className="text-center py-16 text-sm text-muted-foreground">Loading organization...</div>;
+  }
 
   const handleOpenCreditModal = () => {
-    setNewCreditLimitMajor(centsToMajor(org.credit_limit_cents));
+    setNewCreditLimitMajor(centsToMajor(org.invoice_credit_limit_cents ?? 0));
     setConfirmStep(false);
     setIsCreditModalOpen(true);
   };
@@ -58,8 +62,10 @@ export function OrganizationDetailPage() {
       setConfirmStep(true);
       return;
     }
-    updateOrgCreditLimit(org.id, majorToCents(newCreditLimitMajor));
-    setIsCreditModalOpen(false);
+    updateCreditLimit.mutate(
+      { uuid: org.uuid, credit_limit_cents: majorToCents(newCreditLimitMajor) },
+      { onSuccess: () => setIsCreditModalOpen(false) },
+    );
   };
 
   return (
@@ -83,15 +89,15 @@ export function OrganizationDetailPage() {
             <div>
               <div className="flex items-center gap-3">
                 <h1 className="text-xl font-bold text-foreground">{org.name}</h1>
-                <Badge variant={org.status === 'active' ? 'success' : 'destructive'}>
-                  {org.status}
+                <Badge variant={!org.is_suspended ? 'success' : 'destructive'}>
+                  {org.is_suspended ? 'suspended' : 'active'}
                 </Badge>
                 <Badge variant={org.billing_mode === 'invoice' ? 'primary' : 'outline'}>
                   Mode: {org.billing_mode}
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                Slug: <code className="font-mono">{org.slug}</code> • Contact: {org.member_email} • Member since {formatDateTime(org.created_at)}
+                Slug: <code className="font-mono">{org.slug}</code> • Member since {formatDateTime(org.created_at)}
               </p>
             </div>
           </div>
@@ -102,6 +108,7 @@ export function OrganizationDetailPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setConfirmBillingOpen(true)}
+                disabled={updateBillingMode.isPending}
                 className="text-xs"
               >
                 Switch to {org.billing_mode === 'wallet' ? 'Invoice' : 'Wallet'} Mode
@@ -111,13 +118,14 @@ export function OrganizationDetailPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setConfirmSuspendOpen(true)}
+                disabled={suspendOrg.isPending || unsuspendOrg.isPending}
                 className={`text-xs gap-1 ${
-                  org.status === 'active'
+                  !org.is_suspended
                     ? 'border-rose-500/30 text-rose-600 hover:bg-rose-500/10'
                     : 'border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10'
                 }`}
               >
-                {org.status === 'active' ? (
+                {!org.is_suspended ? (
                   <>
                     <Ban className="h-3.5 w-3.5" /> Suspend Org
                   </>
@@ -137,24 +145,26 @@ export function OrganizationDetailPage() {
             <div>
               <span className="text-muted-foreground block text-[11px]">Wallet Balance</span>
               <span className="text-lg font-bold font-mono text-foreground">
-                {formatNaira(org.wallet_balance_cents)}
+                {formatNaira(org.wallet?.available_balance_cents)}
               </span>
             </div>
-            <Link to={`/admin/wallets/${org.id}`}>
-              <Button variant="ghost" size="sm" className="h-8 gap-1 text-primary">
-                <Wallet className="h-4 w-4" /> Wallet Detail →
-              </Button>
-            </Link>
+            {org.wallet && (
+              <Link to={`/admin/wallets/${org.wallet.uuid}`}>
+                <Button variant="ghost" size="sm" className="h-8 gap-1 text-primary">
+                  <Wallet className="h-4 w-4" /> Wallet Detail →
+                </Button>
+              </Link>
+            )}
           </div>
 
           <div className="rounded-xl border bg-muted/20 p-4 flex items-center justify-between">
             <div>
               <span className="text-muted-foreground block text-[11px]">Invoice Credit Limit</span>
               <span className="text-lg font-bold font-mono text-foreground">
-                {org.billing_mode === 'invoice' ? formatNaira(org.credit_limit_cents) : 'N/A (Wallet Mode)'}
+                {org.billing_mode === 'invoice' ? formatNaira(org.invoice_credit_limit_cents) : 'N/A (Wallet Mode)'}
               </span>
             </div>
-            {canManage && org.billing_mode === 'invoice' && (
+            {canAdjustWallet && org.billing_mode === 'invoice' && (
               <Button variant="ghost" size="sm" onClick={handleOpenCreditModal} className="h-8 gap-1">
                 <Edit3 className="h-3.5 w-3.5" /> Edit Limit
               </Button>
@@ -164,83 +174,52 @@ export function OrganizationDetailPage() {
           <div className="rounded-xl border bg-muted/20 p-4">
             <span className="text-muted-foreground block text-[11px]">Activity Counts</span>
             <span className="text-sm font-semibold text-foreground">
-              {org.campaigns_count} Campaigns • {org.members_count} Organization Members
+              {org.campaigns_count ?? 0} Active Campaigns • {org.members_count ?? 0} Members
             </span>
           </div>
         </div>
       </div>
 
-      {/* Embedded Invoices Section */}
+      {/* Members Section */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-foreground">Organization Billing & Invoices</h2>
+            <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+              <Users className="h-5 w-5 text-primary" />
+              Organization Members
+            </h2>
             <p className="text-xs text-muted-foreground">
-              Scaffolded invoice actions (Void & Mark-Paid) inline for invoice-mode advertisers.
+              Member accounts with access to this organization.
             </p>
           </div>
-          <Badge variant="outline">{orgInvoices.length} Invoices</Badge>
+          <Badge variant="outline">{org.members?.length ?? 0} Members</Badge>
         </div>
 
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Invoice ID</TableHead>
-              <TableHead>Amount (₦)</TableHead>
-              <TableHead>Due Date</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Created At</TableHead>
-              <TableHead className="text-right">Action</TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Role</TableHead>
+              <TableHead>Joined At</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {orgInvoices.length === 0 ? (
+            {!org.members || org.members.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-6 text-muted-foreground text-xs">
-                  No invoices on file for this organization.
+                <TableCell colSpan={4} className="text-center py-6 text-muted-foreground text-xs">
+                  No members on file for this organization.
                 </TableCell>
               </TableRow>
             ) : (
-              orgInvoices.map((inv) => (
-                <TableRow key={inv.id}>
-                  <TableCell className="font-mono font-semibold text-foreground">{inv.id}</TableCell>
-                  <TableCell className="font-mono text-xs font-bold">{formatNaira(inv.amount_cents)}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{inv.due_date}</TableCell>
+              org.members.map((member) => (
+                <TableRow key={member.uuid}>
+                  <TableCell className="font-semibold text-foreground">{member.name}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{member.email}</TableCell>
                   <TableCell>
-                    <Badge
-                      variant={
-                        inv.status === 'paid'
-                          ? 'success'
-                          : inv.status === 'void'
-                          ? 'destructive'
-                          : 'warning'
-                      }
-                    >
-                      {inv.status}
-                    </Badge>
+                    <Badge variant="outline" className="capitalize">{member.pivot.role}</Badge>
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{formatDateTime(inv.created_at)}</TableCell>
-                  <TableCell className="text-right">
-                    {canManage && inv.status === 'unpaid' && (
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setVoidInvoiceId(inv.id)}
-                          className="h-7 text-xs border-rose-500/30 text-rose-600 hover:bg-rose-500/10"
-                        >
-                          Void Invoice
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => markInvoicePaid(inv.id)}
-                          className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                        >
-                          Mark Paid
-                        </Button>
-                      </div>
-                    )}
-                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{formatDateTime(member.pivot.joined_at)}</TableCell>
                 </TableRow>
               ))
             )}
@@ -260,7 +239,8 @@ export function OrganizationDetailPage() {
             <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
             <div>
               <strong className="block">Ledger Impact Notice</strong>
-              Updating credit limit for invoice-mode advertiser {org.name} recalculates overdraft headroom immediately.
+              Updating the credit limit for {org.name} directly overwrites their available balance to match — this
+              applies even though the org is billing-mode "{org.billing_mode}".
             </div>
           </div>
 
@@ -271,6 +251,7 @@ export function OrganizationDetailPage() {
             <input
               type="number"
               step="1000"
+              min="0"
               value={newCreditLimitMajor}
               onChange={(e) => setNewCreditLimitMajor(Number(e.target.value))}
               required
@@ -288,8 +269,8 @@ export function OrganizationDetailPage() {
             <Button type="button" variant="outline" onClick={() => setIsCreditModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant={confirmStep ? 'destructive' : 'default'}>
-              {confirmStep ? 'Confirm Ledger Adjustment' : 'Save Credit Limit'}
+            <Button type="submit" variant={confirmStep ? 'destructive' : 'default'} disabled={updateCreditLimit.isPending}>
+              {updateCreditLimit.isPending ? 'Saving...' : confirmStep ? 'Confirm Ledger Adjustment' : 'Save Credit Limit'}
             </Button>
           </div>
         </form>
@@ -299,39 +280,30 @@ export function OrganizationDetailPage() {
       <ConfirmModal
         isOpen={confirmSuspendOpen}
         onClose={() => setConfirmSuspendOpen(false)}
-        onConfirm={() => toggleOrgSuspension(org.id)}
-        title={org.status === 'active' ? `Suspend Organization: ${org.name}` : `Unsuspend Organization: ${org.name}`}
+        onConfirm={() => (org.is_suspended ? unsuspendOrg.mutate(org.uuid) : suspendOrg.mutate(org.uuid))}
+        title={!org.is_suspended ? `Suspend Organization: ${org.name}` : `Unsuspend Organization: ${org.name}`}
         description={
-          org.status === 'active'
-            ? 'Are you sure you want to suspend this organization? Active campaigns will be paused and ad serving disabled.'
+          !org.is_suspended
+            ? 'Are you sure you want to suspend this organization? New org-scoped requests will start failing immediately; already-running campaigns keep running.'
             : 'Are you sure you want to reinstate and unsuspend this organization?'
         }
-        variant={org.status === 'active' ? 'danger' : 'info'}
-        confirmText={org.status === 'active' ? 'Confirm Suspension' : 'Confirm Unsuspension'}
+        variant={!org.is_suspended ? 'danger' : 'info'}
+        confirmText={!org.is_suspended ? 'Confirm Suspension' : 'Confirm Unsuspension'}
       />
 
       {/* Confirmation Modal for Billing Mode */}
       <ConfirmModal
         isOpen={confirmBillingOpen}
         onClose={() => setConfirmBillingOpen(false)}
-        onConfirm={() => toggleOrgBillingMode(org.id, org.billing_mode === 'wallet' ? 'invoice' : 'wallet')}
+        onConfirm={() =>
+          updateBillingMode.mutate({ uuid: org.uuid, billing_mode: org.billing_mode === 'wallet' ? 'invoice' : 'wallet' })
+        }
         title="Switch Organization Billing Mode"
         description={`Are you sure you want to switch ${org.name} to ${
           org.billing_mode === 'wallet' ? 'Invoice' : 'Wallet'
         } mode?`}
         variant="warning"
         confirmText="Switch Billing Mode"
-      />
-
-      {/* Confirmation Modal for Void Invoice */}
-      <ConfirmModal
-        isOpen={!!voidInvoiceId}
-        onClose={() => setVoidInvoiceId(null)}
-        onConfirm={() => voidInvoiceId && voidInvoice(voidInvoiceId)}
-        title="Void Unpaid Invoice"
-        description="Are you sure you want to mark this invoice as void? This action is irreversible."
-        variant="danger"
-        confirmText="Void Invoice"
       />
     </div>
   );

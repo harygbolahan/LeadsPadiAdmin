@@ -1,20 +1,26 @@
-import { useAdminStore } from '@/stores/useAdminStore';
+import { useAuthStore } from '@/stores/authStore';
+import { useRoles } from '@/hooks/api/useRoles';
 import type { Permission } from '@/types/admin';
 
 /**
- * Custom hook to check if the active admin user has specific permission(s).
- * Super Admin bypasses all checks via Gate::before rule.
+ * Checks whether the current admin has the given permission(s).
+ *
+ * `GET /admin/auth/me` only returns role *names*, not their permissions, so
+ * this cross-references the cached `GET /admin/roles` catalog to resolve the
+ * effective permission set. Super Admin bypasses all checks (`Gate::before`
+ * on the backend grants it everything regardless of its stored permission rows).
  */
 export function useAdminPermission(permission: Permission | Permission[]): boolean {
-  const currentAdmin = useAdminStore((state) => state.currentAdmin);
-  const activeRoleOverride = useAdminStore((state) => state.activeRoleOverride);
+  const roleNames = useAuthStore((state) => state.admin?.roles ?? []);
+  const { data: roleCatalog } = useRoles();
 
-  const effectiveRole = activeRoleOverride || currentAdmin?.role;
-  if (!effectiveRole) return false;
+  if (roleNames.includes('Super Admin')) return true;
+  if (!roleCatalog) return false;
 
-  // Super Admin bypasses all permission checks (Gate::before)
-  if (effectiveRole.name === 'Super Admin') return true;
+  const effectivePermissions = new Set(
+    roleCatalog.filter((role) => roleNames.includes(role.name)).flatMap((role) => role.permissions),
+  );
 
   const required = Array.isArray(permission) ? permission : [permission];
-  return required.every((p) => effectiveRole.permissions.includes(p));
+  return required.every((p) => effectivePermissions.has(p));
 }

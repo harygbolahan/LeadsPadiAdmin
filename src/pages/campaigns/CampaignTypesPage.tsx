@@ -1,19 +1,28 @@
 import React, { useState } from 'react';
 import { Layers, Plus, Edit2, Power } from 'lucide-react';
-import { useAdminStore } from '@/stores/useAdminStore';
+import {
+  useCampaignTypes,
+  useCreateCampaignType,
+  useUpdateCampaignType,
+  useDisableCampaignType,
+  type CampaignTypePayload,
+} from '@/hooks/api/useCampaigns';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/Modal';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { formatNaira, centsToMajor, majorToCents } from '@/lib/formatters';
+import { ApiError } from '@/lib/apiClient';
 import type { CampaignType } from '@/types/admin';
 
+const DEFAULT_SCHEMA_JSON = '{\n  "type": "object",\n  "required": [],\n  "properties": {\n    "handle": { "type": "string" }\n  }\n}';
+
 export function CampaignTypesPage() {
-  const campaignTypes = useAdminStore((s) => s.campaignTypes);
-  const createCampaignType = useAdminStore((s) => s.createCampaignType);
-  const updateCampaignType = useAdminStore((s) => s.updateCampaignType);
-  const toggleCampaignType = useAdminStore((s) => s.toggleCampaignType);
+  const { data: campaignTypes = [], isLoading } = useCampaignTypes();
+  const createCampaignType = useCreateCampaignType();
+  const updateCampaignType = useUpdateCampaignType();
+  const disableCampaignType = useDisableCampaignType();
   const canManage = useAdminPermission('settings.manage');
 
   // Modal State
@@ -31,7 +40,7 @@ export function CampaignTypesPage() {
   const [defaultPriceMajor, setDefaultPriceMajor] = useState(250);
   const [minPriceMajor, setMinPriceMajor] = useState(150);
   const [maxPriceMajor, setMaxPriceMajor] = useState(1000);
-  const [schemaJson, setSchemaJson] = useState('{\n  "handle": { "type": "string", "required": true }\n}');
+  const [schemaJson, setSchemaJson] = useState(DEFAULT_SCHEMA_JSON);
   const [requiresAsset, setRequiresAsset] = useState(true);
   const [sortOrder, setSortOrder] = useState(1);
   const [errorMsg, setErrorMsg] = useState('');
@@ -48,7 +57,7 @@ export function CampaignTypesPage() {
     setDefaultPriceMajor(250);
     setMinPriceMajor(150);
     setMaxPriceMajor(1000);
-    setSchemaJson('{\n  "handle": { "type": "string", "required": true }\n}');
+    setSchemaJson(DEFAULT_SCHEMA_JSON);
     setRequiresAsset(true);
     setSortOrder(campaignTypes.length + 1);
     setErrorMsg('');
@@ -61,62 +70,77 @@ export function CampaignTypesPage() {
     setPlatform(t.platform);
     setAction(t.action);
     setDisplayName(t.display_name);
-    setDescription(t.description);
-    setIcon(t.icon);
+    setDescription(t.description ?? '');
+    setIcon(t.icon ?? '');
     setUnitLabel(t.unit_label);
     setDefaultPriceMajor(centsToMajor(t.default_unit_price_cents));
     setMinPriceMajor(centsToMajor(t.min_unit_price_cents));
     setMaxPriceMajor(centsToMajor(t.max_unit_price_cents));
-    setSchemaJson(t.required_fields_schema);
+    setSchemaJson(t.required_fields_schema ? JSON.stringify(t.required_fields_schema, null, 2) : DEFAULT_SCHEMA_JSON);
     setRequiresAsset(t.requires_asset);
     setSortOrder(t.sort_order);
     setErrorMsg('');
     setIsModalOpen(true);
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
     // Client-side validations
     if (!editingType && !/^[a-z0-9-]+$/.test(slug)) {
-      setErrorMsg('Slug must be unique and contain only lower-case alpha-dash characters (e.g. x-follows).');
+      setErrorMsg('Slug must contain only lower-case alpha-dash characters (e.g. x-follows).');
       return;
     }
     if (maxPriceMajor < minPriceMajor) {
       setErrorMsg('Maximum unit price must be greater than or equal to minimum unit price.');
       return;
     }
+    let schema;
     try {
-      JSON.parse(schemaJson);
+      schema = JSON.parse(schemaJson);
     } catch {
       setErrorMsg('Invalid JSON structure in required_fields_schema editor.');
       return;
     }
+    // The admin API's schema validator only accepts string/integer/number/boolean/url
+    // property types — "array" (used by some real seeded types like poll_vote) 500s
+    // unconditionally server-side rather than returning a clean 422. Block it here.
+    const propertyTypes: string[] = Object.values(schema?.properties ?? {}).map((p) => (p as { type?: string })?.type ?? '');
+    if (propertyTypes.includes('array')) {
+      setErrorMsg('"array" is not a supported field type for admin-managed schemas — the API 500s on it. Use string/integer/number/boolean/url instead.');
+      return;
+    }
 
-    const payload: Partial<CampaignType> = {
+    const payload: CampaignTypePayload = {
       slug,
       platform,
       action,
       display_name: displayName,
-      description,
-      icon,
+      description: description || null,
+      icon: icon || null,
       unit_label: unitLabel,
       default_unit_price_cents: majorToCents(defaultPriceMajor),
       min_unit_price_cents: majorToCents(minPriceMajor),
       max_unit_price_cents: majorToCents(maxPriceMajor),
-      required_fields_schema: schemaJson,
+      required_fields_schema: schema,
       requires_asset: requiresAsset,
       sort_order: Number(sortOrder),
     };
 
-    if (editingType) {
-      updateCampaignType(editingType.slug, payload);
-    } else {
-      createCampaignType(payload);
+    try {
+      if (editingType) {
+        // slug/platform/action are not updatable via PATCH
+        const { slug: _slug, platform: _platform, action: _action, ...updatable } = payload;
+        void _slug; void _platform; void _action;
+        await updateCampaignType.mutateAsync({ id: editingType.id, payload: updatable });
+      } else {
+        await createCampaignType.mutateAsync(payload);
+      }
+      setIsModalOpen(false);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
     }
-
-    setIsModalOpen(false);
   };
 
   return (
@@ -154,54 +178,64 @@ export function CampaignTypesPage() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {campaignTypes.map((t) => (
-            <TableRow key={t.slug} className={!t.enabled ? 'opacity-60 bg-muted/20' : ''}>
-              <TableCell className="font-semibold text-foreground">
-                {t.display_name}
-                <code className="text-[11px] font-mono text-muted-foreground block">{t.slug}</code>
-              </TableCell>
-              <TableCell className="text-xs">
-                <span className="font-medium text-foreground">{t.platform}</span>
-                <span className="text-muted-foreground block text-[11px]">{t.action}</span>
-              </TableCell>
-              <TableCell className="text-xs font-medium">{t.unit_label}</TableCell>
-              <TableCell className="text-xs font-mono">
-                <div>Default: <strong className="text-foreground">{formatNaira(t.default_unit_price_cents)}</strong></div>
-                <div className="text-[11px] text-muted-foreground">
-                  Min: {formatNaira(t.min_unit_price_cents)} • Max: {formatNaira(t.max_unit_price_cents)}
-                </div>
-              </TableCell>
-              <TableCell>
-                <Badge variant={t.requires_asset ? 'primary' : 'outline'}>
-                  {t.requires_asset ? 'Yes' : 'No'}
-                </Badge>
-              </TableCell>
-              <TableCell>
-                <Badge variant={t.enabled ? 'success' : 'destructive'}>
-                  {t.enabled ? 'Enabled' : 'Disabled (Soft)'}
-                </Badge>
-              </TableCell>
-              <TableCell className="text-right">
-                {canManage && (
-                  <div className="flex items-center justify-end gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => openEditModal(t)} className="h-8">
-                      <Edit2 className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => toggleCampaignType(t.slug)}
-                      className={`h-8 ${
-                        t.enabled ? 'text-amber-600 hover:bg-amber-500/10' : 'text-emerald-600 hover:bg-emerald-500/10'
-                      }`}
-                    >
-                      <Power className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                )}
+          {isLoading ? (
+            <TableRow>
+              <TableCell colSpan={7} className="text-center py-8 text-muted-foreground text-xs">
+                Loading campaign types...
               </TableCell>
             </TableRow>
-          ))}
+          ) : (
+            campaignTypes.map((t) => (
+              <TableRow key={t.id} className={!t.is_enabled ? 'opacity-60 bg-muted/20' : ''}>
+                <TableCell className="font-semibold text-foreground">
+                  {t.display_name}
+                  <code className="text-[11px] font-mono text-muted-foreground block">{t.slug}</code>
+                </TableCell>
+                <TableCell className="text-xs">
+                  <span className="font-medium text-foreground">{t.platform}</span>
+                  <span className="text-muted-foreground block text-[11px]">{t.action}</span>
+                </TableCell>
+                <TableCell className="text-xs font-medium">{t.unit_label}</TableCell>
+                <TableCell className="text-xs font-mono">
+                  <div>Default: <strong className="text-foreground">{formatNaira(t.default_unit_price_cents)}</strong></div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Min: {formatNaira(t.min_unit_price_cents)} • Max: {formatNaira(t.max_unit_price_cents)}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge variant={t.requires_asset ? 'primary' : 'outline'}>
+                    {t.requires_asset ? 'Yes' : 'No'}
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  <Badge variant={t.is_enabled ? 'success' : 'destructive'}>
+                    {t.is_enabled ? 'Enabled' : 'Disabled (permanent — no re-enable endpoint)'}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-right">
+                  {canManage && (
+                    <div className="flex items-center justify-end gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => openEditModal(t)} className="h-8">
+                        <Edit2 className="h-3.5 w-3.5" />
+                      </Button>
+                      {t.is_enabled && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={disableCampaignType.isPending}
+                          onClick={() => disableCampaignType.mutate(t.id)}
+                          className="h-8 text-amber-600 hover:bg-amber-500/10"
+                          title="Disable — there is no API endpoint to re-enable a campaign type"
+                        >
+                          <Power className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))
+          )}
         </TableBody>
       </Table>
 
@@ -250,25 +284,31 @@ export function CampaignTypesPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">Platform</label>
+              <label className="block text-xs font-semibold text-foreground mb-1">
+                Platform {editingType ? '(Immutable)' : ''}
+              </label>
               <input
                 type="text"
+                disabled={!!editingType}
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value)}
                 placeholder="e.g. X (Twitter)"
                 required
-                className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">Action</label>
+              <label className="block text-xs font-semibold text-foreground mb-1">
+                Action {editingType ? '(Immutable)' : ''}
+              </label>
               <input
                 type="text"
+                disabled={!!editingType}
                 value={action}
                 onChange={(e) => setAction(e.target.value)}
                 placeholder="e.g. Follow Account"
                 required
-                className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
               />
             </div>
           </div>
@@ -341,11 +381,14 @@ export function CampaignTypesPage() {
               Required Fields JSON Schema
             </label>
             <textarea
-              rows={4}
+              rows={6}
               value={schemaJson}
               onChange={(e) => setSchemaJson(e.target.value)}
               className="w-full rounded-lg border bg-background p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-primary"
             />
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Supported property types: string, integer, number, boolean, url. "array" is not supported and will fail.
+            </p>
           </div>
 
           {/* Asset toggle */}
@@ -366,7 +409,7 @@ export function CampaignTypesPage() {
             <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">
+            <Button type="submit" disabled={createCampaignType.isPending || updateCampaignType.isPending}>
               {editingType ? 'Save Campaign Type' : 'Create Campaign Type'}
             </Button>
           </div>

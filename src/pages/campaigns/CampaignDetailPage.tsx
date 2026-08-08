@@ -1,32 +1,45 @@
 import { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useLocation, Link } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCircle2,
   ExternalLink,
   FileText,
-  Clock,
   Building2,
   Sparkles,
 } from 'lucide-react';
-import { useAdminStore } from '@/stores/useAdminStore';
+import {
+  useCampaignLookup,
+  useApproveCampaign,
+  useRejectCampaign,
+  useCancelCampaign,
+  useReviewAsset,
+} from '@/hooks/api/useCampaigns';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/Modal';
 import { formatNaira, formatDateTime } from '@/lib/formatters';
-import type { Asset } from '@/types/admin';
+import { ApiError } from '@/lib/apiClient';
+import type { Campaign, CampaignAsset } from '@/types/admin';
 
 export function CampaignDetailPage() {
   const { uuid } = useParams<{ uuid: string }>();
-  const campaigns = useAdminStore((s) => s.campaigns);
-  const approveCampaign = useAdminStore((s) => s.approveCampaign);
-  const rejectCampaign = useAdminStore((s) => s.rejectCampaign);
-  const cancelCampaign = useAdminStore((s) => s.cancelCampaign);
-  const reviewAsset = useAdminStore((s) => s.reviewAsset);
-  const canApprove = useAdminPermission('campaigns.approve');
+  const location = useLocation();
+  const stateCampaign = (location.state as { campaign?: Campaign } | null)?.campaign;
 
-  const campaign = campaigns.find((c) => c.id === uuid) || campaigns[0];
+  // GET /admin/campaigns/{campaign} 500s unconditionally server-side (missing
+  // `syncs()` relation) — the campaign passed via router state from the list/
+  // dashboard is used directly; the lookup query only runs as a fallback for a
+  // direct URL visit (e.g. page refresh), scanning a large page of the list.
+  const { data: lookedUpCampaign, isLoading: lookupLoading } = useCampaignLookup(stateCampaign ? undefined : uuid);
+  const campaign = stateCampaign ?? lookedUpCampaign;
+
+  const approveCampaign = useApproveCampaign();
+  const rejectCampaign = useRejectCampaign();
+  const cancelCampaign = useCancelCampaign();
+  const reviewAsset = useReviewAsset();
+  const canApprove = useAdminPermission('campaigns.approve');
 
   // Rejection modal state for campaign
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
@@ -34,28 +47,53 @@ export function CampaignDetailPage() {
   const [rejectError, setRejectError] = useState('');
 
   // Asset rejection modal state
-  const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null);
+  const [selectedAsset, setSelectedAsset] = useState<CampaignAsset | null>(null);
   const [assetRejectionReason, setAssetRejectionReason] = useState('');
   const [assetRejectError, setAssetRejectError] = useState('');
 
+  const [actionError, setActionError] = useState('');
+
+  if (!stateCampaign && lookupLoading) {
+    return <div className="text-center py-16 text-sm text-muted-foreground">Loading campaign...</div>;
+  }
+
+  if (!campaign) {
+    return (
+      <div className="space-y-4">
+        <Link to="/admin/campaigns" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-medium">
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Moderation Queue
+        </Link>
+        <div className="text-center py-16 text-sm text-muted-foreground">
+          Couldn't find this campaign. It may be further back than the first 100 results — go back to the queue and
+          open it from there instead of a direct link.
+        </div>
+      </div>
+    );
+  }
+
   // Valid lifecycle transition checks
   const canBeApproved = campaign.status === 'pending_review';
-  const canBeRejected = campaign.status === 'pending_review' || campaign.status === 'draft';
-  const canBeCancelled = ['active', 'paused', 'pending_review', 'approved', 'syncing'].includes(campaign.status);
+  const canBeRejected = campaign.status === 'pending_review';
+  const canBeCancelled = ['pending_review', 'approved', 'syncing', 'sync_failed', 'active', 'paused'].includes(campaign.status);
 
-  const handleCampaignRejectSubmit = (e: React.FormEvent) => {
+  const handleCampaignRejectSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setRejectError('');
     if (rejectionReason.length < 5 || rejectionReason.length > 1000) {
       setRejectError('Rejection reason must be between 5 and 1000 characters.');
       return;
     }
-    rejectCampaign(campaign.id, rejectionReason);
-    setIsRejectModalOpen(false);
-    setRejectionReason('');
+    try {
+      await rejectCampaign.mutateAsync({ id: campaign.id, reason: rejectionReason });
+      setIsRejectModalOpen(false);
+      setRejectionReason('');
+    } catch (err) {
+      setRejectError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
   };
 
-  const handleAssetRejectSubmit = (e: React.FormEvent) => {
+  const handleAssetRejectSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAssetRejectError('');
     if (!selectedAsset) return;
@@ -63,9 +101,22 @@ export function CampaignDetailPage() {
       setAssetRejectError('Asset rejection reason must be between 5 and 500 characters.');
       return;
     }
-    reviewAsset(campaign.id, selectedAsset.id, 'rejected', assetRejectionReason);
-    setSelectedAsset(null);
-    setAssetRejectionReason('');
+    try {
+      await reviewAsset.mutateAsync({ assetId: selectedAsset.id, status: 'rejected', rejection_reason: assetRejectionReason });
+      setSelectedAsset(null);
+      setAssetRejectionReason('');
+    } catch (err) {
+      setAssetRejectError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
+  };
+
+  const runAction = async (action: Promise<unknown>) => {
+    setActionError('');
+    try {
+      await action;
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
   };
 
   return (
@@ -86,8 +137,8 @@ export function CampaignDetailPage() {
             <Button
               variant="outline"
               size="sm"
-              disabled={!canBeCancelled}
-              onClick={() => cancelCampaign(campaign.id)}
+              disabled={!canBeCancelled || cancelCampaign.isPending}
+              onClick={() => runAction(cancelCampaign.mutateAsync(campaign.id))}
               className="border-border text-muted-foreground hover:text-foreground"
             >
               Cancel Campaign
@@ -103,8 +154,8 @@ export function CampaignDetailPage() {
             </Button>
             <Button
               size="sm"
-              disabled={!canBeApproved}
-              onClick={() => approveCampaign(campaign.id)}
+              disabled={!canBeApproved || approveCampaign.isPending}
+              onClick={() => runAction(approveCampaign.mutateAsync(campaign.id))}
               className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
             >
               <CheckCircle2 className="h-4 w-4" />
@@ -114,12 +165,18 @@ export function CampaignDetailPage() {
         )}
       </div>
 
+      {actionError && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-semibold text-rose-600 dark:text-rose-400">
+          {actionError}
+        </div>
+      )}
+
       {/* Main Campaign Header */}
       <div className="rounded-2xl border bg-card p-6 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-xl font-bold text-foreground">{campaign.title}</h1>
+              <h1 className="text-xl font-bold text-foreground">{campaign.name}</h1>
               <Badge
                 variant={
                   campaign.status === 'approved' || campaign.status === 'active'
@@ -145,7 +202,7 @@ export function CampaignDetailPage() {
                 Total Budget
               </span>
               <span className="text-lg font-bold font-mono text-foreground">
-                {formatNaira(campaign.total_budget_cents)}
+                {formatNaira(campaign.budget_cents)}
               </span>
             </div>
             <div className="text-right border-l pl-4">
@@ -172,24 +229,43 @@ export function CampaignDetailPage() {
             <Building2 className="h-4 w-4 text-primary" />
             <div>
               <span className="text-muted-foreground block text-[11px]">Organization</span>
-              <span className="font-semibold text-foreground">{campaign.organization_name}</span>
+              <Link to={`/admin/organizations/${campaign.organization_id}`} className="font-semibold text-foreground hover:text-primary">
+                View Organization →
+              </Link>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <Sparkles className="h-4 w-4 text-primary" />
             <div>
               <span className="text-muted-foreground block text-[11px]">Campaign Type</span>
-              <span className="font-semibold text-foreground">{campaign.type_display_name}</span>
+              <span className="font-semibold text-foreground">{campaign.campaign_type?.display_name}</span>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <FileText className="h-4 w-4 text-primary" />
             <div>
               <span className="text-muted-foreground block text-[11px]">Target Platform</span>
-              <span className="font-semibold text-foreground">{campaign.platform}</span>
+              <span className="font-semibold text-foreground">{campaign.campaign_type?.platform}</span>
             </div>
           </div>
         </div>
+
+        {/* Dynamic Fields */}
+        {campaign.fields && Object.keys(campaign.fields).length > 0 && (
+          <div className="pt-4 border-t">
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground block mb-2">
+              Submitted Fields
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              {Object.entries(campaign.fields).map(([key, value]) => (
+                <div key={key} className="rounded-lg border bg-muted/20 p-2">
+                  <span className="text-muted-foreground block text-[11px]">{key}</span>
+                  <span className="font-mono text-foreground break-all">{String(value)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Inline Asset Review Section */}
@@ -204,117 +280,76 @@ export function CampaignDetailPage() {
           <Badge variant="outline">{campaign.assets.length} Assets</Badge>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {campaign.assets.map((asset) => (
-            <div key={asset.id} className="rounded-2xl border bg-card p-4 shadow-xs space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-xs text-foreground">{asset.title}</span>
-                <Badge
-                  variant={
-                    asset.status === 'approved'
-                      ? 'success'
-                      : asset.status === 'rejected'
-                      ? 'destructive'
-                      : 'warning'
-                  }
-                >
-                  {asset.status}
-                </Badge>
-              </div>
-
-              {/* Asset Preview */}
-              <div className="rounded-lg border bg-muted/30 p-3 text-xs overflow-hidden">
-                {asset.type === 'image' ? (
-                  <div className="space-y-2">
-                    <img
-                      src={asset.url}
-                      alt={asset.title}
-                      className="h-32 w-full object-cover rounded-md border"
-                    />
-                    <a
-                      href={asset.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] text-primary hover:underline inline-flex items-center gap-1"
-                    >
-                      Open Full Image <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
-                ) : (
-                  <a
-                    href={asset.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary hover:underline font-mono break-all inline-flex items-center gap-1"
+        {campaign.assets.length === 0 ? (
+          <p className="text-xs text-muted-foreground italic py-4 text-center border rounded-xl">
+            No creative assets uploaded for this campaign.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {campaign.assets.map((asset) => (
+              <div key={asset.id} className="rounded-2xl border bg-card p-4 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-xs text-foreground truncate">{asset.original_name}</span>
+                  <Badge
+                    variant={
+                      asset.review_status === 'approved'
+                        ? 'success'
+                        : asset.review_status === 'rejected'
+                        ? 'destructive'
+                        : asset.review_status === 'not_required'
+                        ? 'outline'
+                        : 'warning'
+                    }
                   >
-                    {asset.url} <ExternalLink className="h-3 w-3" />
-                  </a>
+                    {asset.review_status.replace('_', ' ')}
+                  </Badge>
+                </div>
+
+                {/* Asset Preview */}
+                <div className="rounded-lg border bg-muted/30 p-3 text-xs overflow-hidden">
+                  {asset.mime_type?.startsWith('image/') ? (
+                    <div className="space-y-2">
+                      <img src={asset.url} alt={asset.original_name} className="h-32 w-full object-cover rounded-md border" />
+                      <a href={asset.url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-primary hover:underline inline-flex items-center gap-1">
+                        Open Full Image <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                  ) : (
+                    <a href={asset.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-mono break-all inline-flex items-center gap-1">
+                      {asset.url} <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+
+                {/* Per-asset Review Action buttons */}
+                {canApprove && asset.review_status !== 'not_required' && (
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedAsset(asset);
+                        setAssetRejectionReason('');
+                        setAssetRejectError('');
+                      }}
+                      className="h-7 text-xs border-rose-500/30 text-rose-600 dark:text-rose-400"
+                    >
+                      Reject Asset
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={reviewAsset.isPending}
+                      onClick={() => reviewAsset.mutate({ assetId: asset.id, status: 'approved' })}
+                      className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                    >
+                      Approve Asset
+                    </Button>
+                  </div>
                 )}
               </div>
-
-              {asset.rejection_reason && (
-                <div className="text-[11px] text-rose-600 dark:text-rose-400 bg-rose-500/10 p-2 rounded-md">
-                  <strong>Asset Reject Note:</strong> {asset.rejection_reason}
-                </div>
-              )}
-
-              {/* Per-asset Review Action buttons */}
-              {canApprove && (
-                <div className="flex items-center justify-end gap-2 pt-2 border-t">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setSelectedAsset(asset);
-                      setAssetRejectionReason('');
-                    }}
-                    className="h-7 text-xs border-rose-500/30 text-rose-600 dark:text-rose-400"
-                  >
-                    Reject Asset
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => reviewAsset(campaign.id, asset.id, 'approved')}
-                    className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                  >
-                    Approve Asset
-                  </Button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Sync Logs Timeline */}
-      <div className="rounded-2xl border bg-card p-6 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b pb-4">
-          <div className="flex items-center gap-2">
-            <Clock className="h-5 w-5 text-primary" />
-            <h3 className="font-bold text-foreground text-sm">Platform Engine Sync History</h3>
+            ))}
           </div>
-          <Badge variant="outline">{campaign.sync_logs.length} Log Entries</Badge>
-        </div>
-
-        <div className="space-y-3">
-          {campaign.sync_logs.length === 0 ? (
-            <p className="text-xs text-muted-foreground italic">No engine sync events recorded yet.</p>
-          ) : (
-            campaign.sync_logs.map((log) => (
-              <div key={log.id} className="flex items-start gap-3 text-xs border-l-2 border-primary/40 pl-3 py-1">
-                <div className="flex-1">
-                  <span className="font-semibold text-foreground">{log.message}</span>
-                  <span className="text-muted-foreground block text-[11px]">
-                    {formatDateTime(log.timestamp)}
-                  </span>
-                </div>
-                <Badge variant={log.status === 'success' ? 'success' : 'destructive'}>
-                  {log.status}
-                </Badge>
-              </div>
-            ))
-          )}
-        </div>
+        )}
       </div>
 
       {/* Campaign Rejection Modal */}
@@ -349,8 +384,8 @@ export function CampaignDetailPage() {
             <Button type="button" variant="outline" onClick={() => setIsRejectModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="destructive">
-              Confirm Campaign Rejection
+            <Button type="submit" variant="destructive" disabled={rejectCampaign.isPending}>
+              {rejectCampaign.isPending ? 'Rejecting...' : 'Confirm Campaign Rejection'}
             </Button>
           </div>
         </form>
@@ -360,8 +395,8 @@ export function CampaignDetailPage() {
       <Modal
         isOpen={!!selectedAsset}
         onClose={() => setSelectedAsset(null)}
-        title={`Reject Asset: ${selectedAsset?.title}`}
-        description="Reason required (≤500 characters)."
+        title={`Reject Asset: ${selectedAsset?.original_name}`}
+        description="Reason required (5–500 characters)."
       >
         <form onSubmit={handleAssetRejectSubmit} className="space-y-4 pt-2">
           {assetRejectError && (
@@ -388,8 +423,8 @@ export function CampaignDetailPage() {
             <Button type="button" variant="outline" onClick={() => setSelectedAsset(null)}>
               Cancel
             </Button>
-            <Button type="submit" variant="destructive">
-              Confirm Asset Rejection
+            <Button type="submit" variant="destructive" disabled={reviewAsset.isPending}>
+              {reviewAsset.isPending ? 'Rejecting...' : 'Confirm Asset Rejection'}
             </Button>
           </div>
         </form>

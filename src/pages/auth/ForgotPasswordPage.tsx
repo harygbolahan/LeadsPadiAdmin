@@ -1,20 +1,25 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { Mail, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useForgotPassword } from '@/hooks/api/useAuth';
+import { ApiError } from '@/lib/apiClient';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+  const forgotPassword = useForgotPassword();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
+    setError('');
+    try {
+      await forgotPassword.mutateAsync(email);
       setSubmitted(true);
-    }, 600);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
   };
 
   return (
@@ -26,9 +31,16 @@ export function ForgotPasswordPage() {
           </div>
           <h1 className="text-xl font-bold text-foreground">Forgot Admin Password</h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Enter your admin email to receive a password reset link token.
+            Enter your admin email to receive a password reset link.
           </p>
         </div>
+
+        {error && (
+          <div className="flex items-center gap-2 rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
 
         {submitted ? (
           <div className="space-y-4 text-center">
@@ -39,9 +51,6 @@ export function ForgotPasswordPage() {
             <p className="text-xs text-muted-foreground">
               If an active admin account exists for <strong>{email}</strong>, you will receive password reset instructions shortly.
             </p>
-            <Link to="/admin/reset-password?token=mock_token_123">
-              <Button className="w-full mt-2">Proceed to Reset Password Page (Demo)</Button>
-            </Link>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -57,13 +66,14 @@ export function ForgotPasswordPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@campaignhq.ng"
                   required
+                  autoComplete="username"
                   className="w-full rounded-lg border bg-background pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
             </div>
 
-            <Button type="submit" disabled={isLoading} className="w-full h-10">
-              {isLoading ? 'Sending Reset Token...' : 'Send Password Reset Token'}
+            <Button type="submit" disabled={forgotPassword.isPending} className="w-full h-10">
+              {forgotPassword.isPending ? 'Sending Reset Link...' : 'Send Password Reset Link'}
             </Button>
           </form>
         )}

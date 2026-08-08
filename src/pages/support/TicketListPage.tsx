@@ -1,33 +1,38 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LifeBuoy, Eye } from 'lucide-react';
-import { useAdminStore } from '@/stores/useAdminStore';
+import { useSupportTickets } from '@/hooks/api/useSupportTickets';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
+import { OffsetPagination } from '@/components/ui/Pagination';
 import { formatDateTime } from '@/lib/formatters';
+import type { TicketPriority, TicketStatus } from '@/types/admin';
 
 export function TicketListPage() {
-  const supportTickets = useAdminStore((s) => s.supportTickets);
-  const currentAdmin = useAdminStore((s) => s.currentAdmin);
-
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [priorityFilter, setPriorityFilter] = useState('all');
-  const [assignedFilter, setAssignedFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<TicketStatus | 'all'>('all');
+  const [priorityFilter, setPriorityFilter] = useState<TicketPriority | 'all'>('all');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const perPage = 20;
 
-  const filteredTickets = supportTickets.filter((t) => {
-    const matchesSearch =
-      t.subject.toLowerCase().includes(search.toLowerCase()) ||
-      t.organization_name.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || t.status === statusFilter;
-    const matchesPriority = priorityFilter === 'all' || t.priority === priorityFilter;
-    const matchesAssigned =
-      assignedFilter === 'all' ||
-      (assignedFilter === 'me' && t.assigned_admin_id === currentAdmin?.id) ||
-      (assignedFilter === 'unassigned' && !t.assigned_admin_id);
-    return matchesSearch && matchesStatus && matchesPriority && matchesAssigned;
+  const { data, isLoading } = useSupportTickets({
+    status: statusFilter === 'all' ? undefined : statusFilter,
+    priority: priorityFilter === 'all' ? undefined : priorityFilter,
+    page,
+    per_page: perPage,
   });
+
+  const tickets = useMemo(() => data?.data ?? [], [data]);
+  const totalPages = data?.meta?.last_page ?? 1;
+  const totalItems = data?.meta?.total ?? tickets.length;
+
+  // No server-side text search on this endpoint — filters only the current page.
+  const visibleTickets = useMemo(() => {
+    if (!search.trim()) return tickets;
+    const q = search.toLowerCase();
+    return tickets.filter((t) => t.subject.toLowerCase().includes(q));
+  }, [tickets, search]);
 
   return (
     <div className="space-y-6">
@@ -45,18 +50,21 @@ export function TicketListPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 rounded-xl border bg-card p-4 shadow-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border bg-card p-4 shadow-xs">
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search ticket subject or org..."
+          placeholder="Filter current page by subject..."
           className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
         />
 
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            setStatusFilter(e.target.value as TicketStatus | 'all');
+            setPage(1);
+          }}
           className="rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
         >
           <option value="all">All Ticket Statuses</option>
@@ -68,24 +76,17 @@ export function TicketListPage() {
 
         <select
           value={priorityFilter}
-          onChange={(e) => setPriorityFilter(e.target.value)}
+          onChange={(e) => {
+            setPriorityFilter(e.target.value as TicketPriority | 'all');
+            setPage(1);
+          }}
           className="rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
         >
           <option value="all">All Priorities</option>
           <option value="low">Low</option>
-          <option value="medium">Medium</option>
+          <option value="normal">Normal</option>
           <option value="high">High</option>
           <option value="urgent">Urgent</option>
-        </select>
-
-        <select
-          value={assignedFilter}
-          onChange={(e) => setAssignedFilter(e.target.value)}
-          className="rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
-        >
-          <option value="all">All Admin Assignments</option>
-          <option value="me">Assigned to Me</option>
-          <option value="unassigned">Unassigned</option>
         </select>
       </div>
 
@@ -93,8 +94,8 @@ export function TicketListPage() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Ticket ID & Subject</TableHead>
-            <TableHead>Organization</TableHead>
+            <TableHead>Subject</TableHead>
+            <TableHead>Opened By</TableHead>
             <TableHead>Priority</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Assigned Admin</TableHead>
@@ -103,22 +104,27 @@ export function TicketListPage() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {filteredTickets.length === 0 ? (
+          {isLoading ? (
+            <TableRow>
+              <TableCell colSpan={7} className="text-center py-8 text-muted-foreground text-xs">
+                Loading support tickets...
+              </TableCell>
+            </TableRow>
+          ) : visibleTickets.length === 0 ? (
             <TableRow>
               <TableCell colSpan={7} className="text-center py-8 text-muted-foreground text-xs">
                 No support tickets match the selected filters.
               </TableCell>
             </TableRow>
           ) : (
-            filteredTickets.map((t) => (
+            visibleTickets.map((t) => (
               <TableRow key={t.id}>
                 <TableCell className="font-semibold text-foreground">
-                  <Link to={`/admin/support-tickets/${t.id}`} className="hover:text-primary transition-colors">
+                  <Link to={`/admin/support-tickets/${t.id}`} state={{ ticket: t }} className="hover:text-primary transition-colors">
                     {t.subject}
                   </Link>
-                  <code className="text-[11px] font-mono text-muted-foreground block">{t.id}</code>
                 </TableCell>
-                <TableCell className="text-xs text-muted-foreground">{t.organization_name}</TableCell>
+                <TableCell className="text-xs text-muted-foreground">{t.opened_by?.name}</TableCell>
                 <TableCell>
                   <Badge variant={t.priority === 'urgent' ? 'destructive' : t.priority === 'high' ? 'warning' : 'outline'}>
                     {t.priority}
@@ -130,15 +136,15 @@ export function TicketListPage() {
                   </Badge>
                 </TableCell>
                 <TableCell className="text-xs">
-                  {t.assigned_admin_name ? (
-                    <span className="font-medium text-foreground">{t.assigned_admin_name}</span>
+                  {t.assigned_to_admin ? (
+                    <span className="font-medium text-foreground">{t.assigned_to_admin.name}</span>
                   ) : (
                     <span className="text-muted-foreground italic">Unassigned</span>
                   )}
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground">{formatDateTime(t.updated_at)}</TableCell>
                 <TableCell className="text-right">
-                  <Link to={`/admin/support-tickets/${t.id}`}>
+                  <Link to={`/admin/support-tickets/${t.id}`} state={{ ticket: t }}>
                     <Button variant="ghost" size="sm" className="h-8 gap-1">
                       <Eye className="h-3.5 w-3.5" />
                       View Thread
@@ -150,6 +156,8 @@ export function TicketListPage() {
           )}
         </TableBody>
       </Table>
+
+      <OffsetPagination page={page} totalPages={totalPages} totalItems={totalItems} perPage={perPage} onPageChange={setPage} />
     </div>
   );
 }

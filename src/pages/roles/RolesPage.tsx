@@ -1,18 +1,28 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Plus, Edit2, Trash2, UserPlus, Check } from 'lucide-react';
-import { useAdminStore } from '@/stores/useAdminStore';
+import {
+  useRoles,
+  usePermissionCatalog,
+  useCreateRole,
+  useUpdateRolePermissions,
+  useDeleteRole,
+  useAssignAdminRole,
+} from '@/hooks/api/useRoles';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
-import { ALL_PERMISSIONS, type Permission, type Role } from '@/types/admin';
+import { ApiError } from '@/lib/apiClient';
+import { SYSTEM_ROLE_NAMES, type Permission, type Role } from '@/types/admin';
 
 export function RolesPage() {
-  const roles = useAdminStore((s) => s.roles);
-  const createRole = useAdminStore((s) => s.createRole);
-  const updateRolePermissions = useAdminStore((s) => s.updateRolePermissions);
-  const deleteRole = useAdminStore((s) => s.deleteRole);
+  const { data: roles = [] } = useRoles();
+  const { data: permissionCatalog = [] } = usePermissionCatalog();
+  const createRole = useCreateRole();
+  const updateRolePermissions = useUpdateRolePermissions();
+  const deleteRole = useDeleteRole();
+  const assignAdminRole = useAssignAdminRole();
   const canManage = useAdminPermission('roles.manage');
 
   // Modal state
@@ -25,9 +35,10 @@ export function RolesPage() {
   const [selectedPermissions, setSelectedPermissions] = useState<Permission[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Assign Role to Admin User by ID state
-  const [targetAdminId, setTargetAdminId] = useState('');
-  const [assignedRoleName, setAssignedRoleName] = useState('Moderator');
+  // Assign Role to Admin User by UUID state
+  const [targetAdminUuid, setTargetAdminUuid] = useState('');
+  const [assignedRoleName, setAssignedRoleName] = useState('');
+  const [assignError, setAssignError] = useState('');
   const [assignSuccess, setAssignSuccess] = useState(false);
 
   const openCreateModal = () => {
@@ -52,32 +63,44 @@ export function RolesPage() {
     }
   };
 
-  const handleCreateSubmit = (e: React.FormEvent) => {
+  const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     if (!roleName.trim()) {
       setErrorMsg('Role name is required.');
       return;
     }
-    createRole({
-      name: roleName.trim(),
-      permissions: selectedPermissions,
-    });
-    setIsCreateModalOpen(false);
+    try {
+      await createRole.mutateAsync({ name: roleName.trim(), permissions: selectedPermissions });
+      setIsCreateModalOpen(false);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
   };
 
-  const handleEditSubmit = (e: React.FormEvent) => {
+  const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingRole) return;
-    updateRolePermissions(editingRole.id, selectedPermissions);
-    setEditingRole(null);
+    setErrorMsg('');
+    try {
+      await updateRolePermissions.mutateAsync({ roleId: editingRole.id, permissions: selectedPermissions });
+      setEditingRole(null);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
   };
 
-  const handleAssignRoleSubmit = (e: React.FormEvent) => {
+  const handleAssignRoleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!targetAdminId) return;
-    setAssignSuccess(true);
-    setTimeout(() => setAssignSuccess(false), 2500);
+    if (!targetAdminUuid || !assignedRoleName) return;
+    setAssignError('');
+    try {
+      await assignAdminRole.mutateAsync({ adminUserId: targetAdminUuid.trim(), role: assignedRoleName });
+      setAssignSuccess(true);
+      setTimeout(() => setAssignSuccess(false), 2500);
+    } catch (err) {
+      setAssignError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
   };
 
   return (
@@ -105,6 +128,7 @@ export function RolesPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {roles.map((role) => {
           const isSuperAdmin = role.name === 'Super Admin';
+          const isSystemRole = (SYSTEM_ROLE_NAMES as readonly string[]).includes(role.name);
 
           return (
             <div key={role.id} className="rounded-2xl border bg-card p-6 shadow-xs flex flex-col justify-between space-y-4">
@@ -112,10 +136,10 @@ export function RolesPage() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <h3 className="text-lg font-bold text-foreground">{role.name}</h3>
-                    {role.is_system && <Badge variant="primary">Built-in System Role</Badge>}
+                    {isSystemRole && <Badge variant="primary">Built-in System Role</Badge>}
                   </div>
                   <span className="text-xs font-semibold text-muted-foreground">
-                    {role.assigned_users_count} Users Assigned
+                    {role.users_count !== undefined ? `${role.users_count} Users Assigned` : ''}
                   </span>
                 </div>
 
@@ -170,35 +194,41 @@ export function RolesPage() {
       <ConfirmModal
         isOpen={!!deletingRoleId}
         onClose={() => setDeletingRoleId(null)}
-        onConfirm={() => deletingRoleId && deleteRole(deletingRoleId)}
+        onConfirm={() => deletingRoleId && deleteRole.mutate(deletingRoleId)}
         title="Delete Role"
-        description="Are you sure you want to delete this custom admin role? Users assigned to this role will lose their permission scope."
+        description="Are you sure you want to delete this custom admin role? Admins currently holding it are automatically reassigned to the Support role. If this is the last role granting roles.manage, the request fails with an un-enveloped 500 — that's a real backend gap, not a bug in this UI."
         variant="danger"
         confirmText="Delete Role"
       />
 
-      {/* Assign Role to Admin User Section (Lookup-by-ID field as specified) */}
+      {/* Assign Role to Admin User Section (Lookup-by-UUID — there is no admin-user list/search endpoint) */}
       <div className="rounded-2xl border bg-card p-6 shadow-xs space-y-4">
         <div>
           <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
             <UserPlus className="h-5 w-5 text-primary" />
-            Assign Role to Admin User (Lookup by ID)
+            Assign Role to Admin User (Lookup by UUID)
           </h2>
           <p className="text-xs text-muted-foreground mt-1">
-            Patch role assignment on a known Admin User ID (<code className="font-mono">PATCH /admin/users/:id/role</code>).
+            There is no admin-user directory in this API — you need the target admin's UUID from elsewhere (e.g. an
+            invite email or audit log entry). <code className="font-mono">PATCH /admin/admin-users/:uuid/roles</code>{' '}
+            replaces their entire role assignment.
           </p>
         </div>
+
+        {assignError && (
+          <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600">{assignError}</div>
+        )}
 
         <form onSubmit={handleAssignRoleSubmit} className="flex flex-col sm:flex-row items-end gap-3 max-w-xl">
           <div className="flex-1 w-full">
             <label className="block text-xs font-semibold text-foreground mb-1">
-              Admin User ID
+              Admin User UUID
             </label>
             <input
               type="text"
-              value={targetAdminId}
-              onChange={(e) => setTargetAdminId(e.target.value)}
-              placeholder="e.g. 102"
+              value={targetAdminUuid}
+              onChange={(e) => setTargetAdminUuid(e.target.value)}
+              placeholder="e.g. 9d2f4a1c-6e3b-4a5d-8c9f-1b2a3c4d5e6f"
               required
               className="w-full rounded-lg border bg-background px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-primary"
             />
@@ -209,8 +239,10 @@ export function RolesPage() {
             <select
               value={assignedRoleName}
               onChange={(e) => setAssignedRoleName(e.target.value)}
+              required
               className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
             >
+              <option value="" disabled>Choose a role...</option>
               {roles.map((r) => (
                 <option key={r.id} value={r.name}>
                   {r.name}
@@ -219,9 +251,9 @@ export function RolesPage() {
             </select>
           </div>
 
-          <Button type="submit" className="gap-2 shrink-0">
+          <Button type="submit" disabled={assignAdminRole.isPending} className="gap-2 shrink-0">
             {assignSuccess ? <Check className="h-4 w-4 text-emerald-400" /> : null}
-            {assignSuccess ? 'Role Assigned!' : 'Assign Role'}
+            {assignSuccess ? 'Role Assigned!' : assignAdminRole.isPending ? 'Assigning...' : 'Assign Role'}
           </Button>
         </form>
       </div>
@@ -231,7 +263,7 @@ export function RolesPage() {
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         title="Create Custom Admin Role"
-        description="Select permissions from the 13-item catalog."
+        description="Select permissions from the fixed catalog."
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4 pt-2">
           {errorMsg && (
@@ -254,25 +286,22 @@ export function RolesPage() {
 
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-foreground">
-              Permission Catalog Checklist (13 Items)
+              Permission Catalog Checklist ({permissionCatalog.length} Items)
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
-              {ALL_PERMISSIONS.map((perm) => {
-                const isChecked = selectedPermissions.includes(perm.key);
+              {permissionCatalog.map((perm) => {
+                const isChecked = selectedPermissions.includes(perm);
                 return (
                   <button
                     type="button"
-                    key={perm.key}
-                    onClick={() => togglePermission(perm.key)}
+                    key={perm}
+                    onClick={() => togglePermission(perm)}
                     className={`flex items-start gap-2 p-2.5 rounded-lg border text-left transition-colors ${
                       isChecked ? 'border-primary bg-primary/10' : 'bg-background hover:bg-muted/30'
                     }`}
                   >
                     <input type="checkbox" checked={isChecked} readOnly className="mt-0.5 rounded border" />
-                    <div>
-                      <span className="font-semibold text-xs text-foreground block">{perm.label}</span>
-                      <span className="text-[10px] text-muted-foreground font-mono">{perm.key}</span>
-                    </div>
+                    <span className="font-semibold text-xs text-foreground font-mono">{perm}</span>
                   </button>
                 );
               })}
@@ -283,7 +312,9 @@ export function RolesPage() {
             <Button type="button" variant="outline" onClick={() => setIsCreateModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">Create Role</Button>
+            <Button type="submit" disabled={createRole.isPending}>
+              {createRole.isPending ? 'Creating...' : 'Create Role'}
+            </Button>
           </div>
         </form>
       </Modal>
@@ -293,30 +324,32 @@ export function RolesPage() {
         isOpen={!!editingRole}
         onClose={() => setEditingRole(null)}
         title={`Edit Permissions: ${editingRole?.name}`}
-        description="Toggle permissions to update role scope."
+        description="Toggle permissions to update role scope (full overwrite, not a merge)."
       >
         <form onSubmit={handleEditSubmit} className="space-y-4 pt-2">
+          {errorMsg && (
+            <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600">
+              {errorMsg}
+            </div>
+          )}
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-foreground">
               Permission Catalog Checklist
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
-              {ALL_PERMISSIONS.map((perm) => {
-                const isChecked = selectedPermissions.includes(perm.key);
+              {permissionCatalog.map((perm) => {
+                const isChecked = selectedPermissions.includes(perm);
                 return (
                   <button
                     type="button"
-                    key={perm.key}
-                    onClick={() => togglePermission(perm.key)}
+                    key={perm}
+                    onClick={() => togglePermission(perm)}
                     className={`flex items-start gap-2 p-2.5 rounded-lg border text-left transition-colors ${
                       isChecked ? 'border-primary bg-primary/10' : 'bg-background hover:bg-muted/30'
                     }`}
                   >
                     <input type="checkbox" checked={isChecked} readOnly className="mt-0.5 rounded border" />
-                    <div>
-                      <span className="font-semibold text-xs text-foreground block">{perm.label}</span>
-                      <span className="text-[10px] text-muted-foreground font-mono">{perm.key}</span>
-                    </div>
+                    <span className="font-semibold text-xs text-foreground font-mono">{perm}</span>
                   </button>
                 );
               })}
@@ -327,7 +360,9 @@ export function RolesPage() {
             <Button type="button" variant="outline" onClick={() => setEditingRole(null)}>
               Cancel
             </Button>
-            <Button type="submit">Save Permissions</Button>
+            <Button type="submit" disabled={updateRolePermissions.isPending}>
+              {updateRolePermissions.isPending ? 'Saving...' : 'Save Permissions'}
+            </Button>
           </div>
         </form>
       </Modal>

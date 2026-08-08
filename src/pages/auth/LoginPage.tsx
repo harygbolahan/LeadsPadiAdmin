@@ -3,46 +3,63 @@ import { useNavigate, Link } from 'react-router-dom';
 import { ShieldCheck, KeyRound, ArrowRight, Lock, Mail, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/Badge';
+import { useAuthStore } from '@/stores/authStore';
+import { ApiError } from '@/lib/apiClient';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('admin@campaignhq.ng');
-  const [password, setPassword] = useState('••••••••••••');
+  const login = useAuthStore((s) => s.login);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [twoFactorCode, setTwoFactorCode] = useState('');
   const [step, setStep] = useState<'credentials' | '2fa'>('credentials');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setIsLoading(true);
-
-    setTimeout(() => {
-      setIsLoading(false);
-      if (!email || !password) {
-        setError('Please enter both email address and password.');
-        return;
+    try {
+      const result = await login({ email, password, device_name: 'Admin Console (Web)' });
+      if (result.two_factor_setup_required) {
+        navigate('/admin/two-factor-setup', { replace: true });
+      } else {
+        navigate('/admin/dashboard', { replace: true });
       }
-      // Simulate backend response with two_factor_setup_required: true / 2FA check
-      setStep('2fa');
-    }, 600);
+    } catch (err) {
+      if (err instanceof ApiError && err.errorCode === 'INVALID_TWO_FACTOR_CODE') {
+        setStep('2fa');
+      } else if (err instanceof ApiError) {
+        setError(err.message);
+      } else {
+        setError('Something went wrong. Please try again.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handle2FASubmit = (e: React.FormEvent) => {
+  const handle2FASubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (twoFactorCode.length !== 6) {
+      setError('Please enter the 6-digit verification code from your authenticator app.');
+      return;
+    }
     setIsLoading(true);
-
-    setTimeout(() => {
-      setIsLoading(false);
-      if (twoFactorCode.length < 6) {
-        setError('Invalid 6-digit verification code. Please check your authenticator app.');
-        return;
+    try {
+      const result = await login({ email, password, totp_code: twoFactorCode, device_name: 'Admin Console (Web)' });
+      if (result.two_factor_setup_required) {
+        navigate('/admin/two-factor-setup', { replace: true });
+      } else {
+        navigate('/admin/dashboard', { replace: true });
       }
-      // Success -> navigate to dashboard
-      navigate('/admin/dashboard');
-    }, 600);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -80,6 +97,7 @@ export function LoginPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@campaignhq.ng"
                   required
+                  autoComplete="username"
                   className="w-full rounded-lg border bg-background pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
@@ -102,6 +120,7 @@ export function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
+                  autoComplete="current-password"
                   className="w-full rounded-lg border bg-background pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
@@ -119,7 +138,7 @@ export function LoginPage() {
                 2FA Security Step Required
               </Badge>
               <p className="text-xs text-muted-foreground">
-                Enter the 6-digit verification code from your Google Authenticator or 1Password app for{' '}
+                Enter the 6-digit verification code from your authenticator app for{' '}
                 <strong className="text-foreground">{email}</strong>.
               </p>
             </div>

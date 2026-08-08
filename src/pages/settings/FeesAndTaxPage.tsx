@@ -1,47 +1,76 @@
 import React, { useState } from 'react';
-import { Percent, Check, Edit2 } from 'lucide-react';
-import { useAdminStore } from '@/stores/useAdminStore';
+import { Percent, Check, Edit2, AlertTriangle } from 'lucide-react';
+import {
+  useFeeComponents,
+  useUpdateFeeComponent,
+  useTaxSetting,
+  useUpdateTaxSetting,
+} from '@/hooks/api/useWallets';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
+import { ApiError } from '@/lib/apiClient';
 
 export function FeesAndTaxPage() {
-  const feeComponents = useAdminStore((s) => s.feeComponents);
-  const taxSetting = useAdminStore((s) => s.taxSetting);
-  const updateFeeComponent = useAdminStore((s) => s.updateFeeComponent);
-  const updateTaxSetting = useAdminStore((s) => s.updateTaxSetting);
+  const { data: feeComponents = [] } = useFeeComponents();
+  const updateFeeComponent = useUpdateFeeComponent();
+  const { data: taxSetting } = useTaxSetting();
+  const updateTaxSetting = useUpdateTaxSetting();
   const canManage = useAdminPermission('settings.manage');
 
   // Inline edit state for fee components
-  const [editingFeeId, setEditingFeeId] = useState<string | null>(null);
+  const [editingCode, setEditingCode] = useState<string | null>(null);
   const [tempRate, setTempRate] = useState<number>(0);
+  const [feeError, setFeeError] = useState('');
 
   // Tax form state
-  const [taxEnabled, setTaxEnabled] = useState(taxSetting.enabled);
-  const [taxLabel, setTaxLabel] = useState(taxSetting.label);
-  const [taxRate, setTaxRate] = useState(taxSetting.rate_percent);
+  const [taxEnabled, setTaxEnabled] = useState(false);
+  const [taxLabel, setTaxLabel] = useState('VAT');
+  const [taxRate, setTaxRate] = useState(0);
   const [taxSaved, setTaxSaved] = useState(false);
+  const [taxError, setTaxError] = useState('');
 
-  const handleStartEditFee = (id: string, currentRate: number) => {
-    setEditingFeeId(id);
-    setTempRate(currentRate);
+  // Seed the editable form from the fetched setting once, on the render that first
+  // sees it — React's recommended "adjust state during render" pattern, avoids an effect.
+  const [taxSynced, setTaxSynced] = useState(false);
+  if (taxSetting && !taxSynced) {
+    setTaxSynced(true);
+    setTaxEnabled(taxSetting.tax_enabled);
+    setTaxLabel(taxSetting.tax_label);
+    setTaxRate(taxSetting.tax_rate_percentage);
+  }
+
+  const handleStartEditFee = (code: string, currentRate: string) => {
+    setEditingCode(code);
+    setTempRate(Number(currentRate));
+    setFeeError('');
   };
 
-  const handleSaveFee = (id: string, enabled: boolean) => {
-    updateFeeComponent(id, tempRate, enabled);
-    setEditingFeeId(null);
+  const handleSaveFee = async (code: string, isEnabled: boolean) => {
+    setFeeError('');
+    try {
+      await updateFeeComponent.mutateAsync({ code, rate_value: tempRate, is_enabled: isEnabled });
+      setEditingCode(null);
+    } catch (err) {
+      setFeeError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
   };
 
-  const handleTaxSubmit = (e: React.FormEvent) => {
+  const handleTaxSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateTaxSetting({
-      enabled: taxEnabled,
-      label: taxLabel,
-      rate_percent: Number(taxRate),
-    });
-    setTaxSaved(true);
-    setTimeout(() => setTaxSaved(false), 2000);
+    setTaxError('');
+    try {
+      await updateTaxSetting.mutateAsync({
+        tax_enabled: taxEnabled,
+        tax_label: taxLabel,
+        tax_rate_percentage: Number(taxRate),
+      });
+      setTaxSaved(true);
+      setTimeout(() => setTaxSaved(false), 2000);
+    } catch (err) {
+      setTaxError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
   };
 
   return (
@@ -62,48 +91,69 @@ export function FeesAndTaxPage() {
         <div>
           <h2 className="text-lg font-bold text-foreground">Platform Fee Components</h2>
           <p className="text-xs text-muted-foreground">
-            Commission and handling fee rates automatically applied to campaign spends.
+            Commission and handling fee rates automatically applied to campaign spends. Only enabled components are
+            listed here — there is no API to view a disabled one afterward.
           </p>
         </div>
+
+        {feeError && (
+          <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600">{feeError}</div>
+        )}
 
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Fee Component Name</TableHead>
-              <TableHead>Rate (%)</TableHead>
+              <TableHead>Rate</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Action</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {feeComponents.map((fee) => (
-              <TableRow key={fee.id}>
-                <TableCell className="font-semibold text-foreground">{fee.name}</TableCell>
+              <TableRow key={fee.code}>
+                <TableCell className="font-semibold text-foreground">
+                  {fee.display_name}
+                  <span className="text-[11px] text-muted-foreground block font-mono">{fee.trigger_event}</span>
+                </TableCell>
                 <TableCell className="font-mono text-sm font-bold">
-                  {editingFeeId === fee.id ? (
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={tempRate}
-                      onChange={(e) => setTempRate(Number(e.target.value))}
-                      className="w-24 rounded border bg-background px-2 py-1 text-xs font-mono"
-                    />
+                  {editingCode === fee.code ? (
+                    <div className="space-y-1">
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="100"
+                        value={tempRate}
+                        onChange={(e) => setTempRate(Number(e.target.value))}
+                        className="w-24 rounded border bg-background px-2 py-1 text-xs font-mono"
+                      />
+                      {fee.rate_type === 'flat' && (
+                        <div className="flex items-start gap-1 text-[10px] text-amber-600 dark:text-amber-400">
+                          <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
+                          <span>Flat fees are cents, but the API caps this field at 100 regardless — max $1.00.</span>
+                        </div>
+                      )}
+                    </div>
+                  ) : fee.rate_type === 'percentage' ? (
+                    `${fee.rate_value}%`
                   ) : (
-                    `${fee.rate_percent}%`
+                    `${fee.rate_value}¢ flat`
                   )}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={fee.enabled ? 'success' : 'outline'}>
-                    {fee.enabled ? 'Enabled' : 'Disabled'}
+                  <Badge variant={fee.is_enabled ? 'success' : 'outline'}>
+                    {fee.is_enabled ? 'Enabled' : 'Disabled'}
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right">
                   {canManage && (
                     <div className="flex items-center justify-end gap-2">
-                      {editingFeeId === fee.id ? (
+                      {editingCode === fee.code ? (
                         <Button
                           size="sm"
-                          onClick={() => handleSaveFee(fee.id, fee.enabled)}
+                          disabled={updateFeeComponent.isPending}
+                          onClick={() => handleSaveFee(fee.code, fee.is_enabled)}
                           className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
                         >
                           <Check className="h-3.5 w-3.5" /> Save Rate
@@ -112,7 +162,7 @@ export function FeesAndTaxPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => handleStartEditFee(fee.id, fee.rate_percent)}
+                          onClick={() => handleStartEditFee(fee.code, fee.rate_value)}
                           className="h-7 text-xs gap-1"
                         >
                           <Edit2 className="h-3.5 w-3.5" /> Edit Rate
@@ -121,10 +171,11 @@ export function FeesAndTaxPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => updateFeeComponent(fee.id, fee.rate_percent, !fee.enabled)}
+                        disabled={updateFeeComponent.isPending}
+                        onClick={() => updateFeeComponent.mutate({ code: fee.code, is_enabled: !fee.is_enabled })}
                         className="h-7 text-xs"
                       >
-                        {fee.enabled ? 'Disable' : 'Enable'}
+                        {fee.is_enabled ? 'Disable' : 'Enable'}
                       </Button>
                     </div>
                   )}
@@ -145,6 +196,10 @@ export function FeesAndTaxPage() {
         </div>
 
         <form onSubmit={handleTaxSubmit} className="space-y-4 max-w-lg">
+          {taxError && (
+            <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600">{taxError}</div>
+          )}
+
           <div className="flex items-center gap-3 p-3 rounded-xl border bg-muted/20">
             <input
               type="checkbox"
@@ -175,6 +230,8 @@ export function FeesAndTaxPage() {
             <input
               type="number"
               step="0.1"
+              min="0"
+              max="100"
               value={taxRate}
               onChange={(e) => setTaxRate(Number(e.target.value))}
               required
@@ -184,9 +241,9 @@ export function FeesAndTaxPage() {
 
           {canManage && (
             <div className="flex items-center gap-3 pt-2">
-              <Button type="submit" className="gap-2">
+              <Button type="submit" disabled={updateTaxSetting.isPending} className="gap-2">
                 {taxSaved ? <Check className="h-4 w-4 text-emerald-400" /> : null}
-                {taxSaved ? 'Tax Settings Saved!' : 'Save Tax Settings'}
+                {taxSaved ? 'Tax Settings Saved!' : updateTaxSetting.isPending ? 'Saving...' : 'Save Tax Settings'}
               </Button>
             </div>
           )}

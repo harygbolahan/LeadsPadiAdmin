@@ -1,24 +1,32 @@
 import { useState } from 'react';
 import { Receipt } from 'lucide-react';
-import { useAdminStore } from '@/stores/useAdminStore';
+import {
+  useWithdrawals,
+  useApproveWithdrawal,
+  useRejectWithdrawal,
+  useMarkWithdrawalPaid,
+} from '@/hooks/api/useWallets';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
+import { OffsetPagination } from '@/components/ui/Pagination';
 import { formatNaira, formatDateTime } from '@/lib/formatters';
 
 export function WithdrawalsPage() {
-  const withdrawals = useAdminStore((s) => s.withdrawals);
-  const approveWithdrawal = useAdminStore((s) => s.approveWithdrawal);
-  const rejectWithdrawal = useAdminStore((s) => s.rejectWithdrawal);
-  const markWithdrawalPaid = useAdminStore((s) => s.markWithdrawalPaid);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const perPage = 10;
+
+  const { data, isLoading } = useWithdrawals({ status: statusFilter === 'all' ? undefined : statusFilter, page, per_page: perPage });
+  const approveWithdrawal = useApproveWithdrawal();
+  const rejectWithdrawal = useRejectWithdrawal();
+  const markWithdrawalPaid = useMarkWithdrawalPaid();
   const canReview = useAdminPermission('withdrawals.review');
 
-  const [statusFilter, setStatusFilter] = useState('all');
-
-  const filteredWithdrawals = withdrawals.filter(
-    (w) => statusFilter === 'all' || w.status === statusFilter
-  );
+  const withdrawals = data?.data ?? [];
+  const totalPages = data?.meta?.last_page ?? 1;
+  const totalItems = data?.meta?.total ?? withdrawals.length;
 
   return (
     <div className="space-y-6">
@@ -30,13 +38,17 @@ export function WithdrawalsPage() {
             Withdrawals Payout Queue
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Authorize bank payouts to advertiser accounts with sequential approval controls.
+            Authorize bank payouts to advertiser accounts. Payouts themselves are executed manually off-platform —
+            these actions only track review status.
           </p>
         </div>
 
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
           className="rounded-lg border bg-card px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
         >
           <option value="all">All Statuses</option>
@@ -51,34 +63,38 @@ export function WithdrawalsPage() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Withdrawal ID</TableHead>
             <TableHead>Organization</TableHead>
-            <TableHead>Requested Amount (₦)</TableHead>
-            <TableHead>Destination Bank & Account</TableHead>
+            <TableHead>Requested Amount</TableHead>
+            <TableHead>Destination</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Requested Date</TableHead>
             <TableHead className="text-right">Action</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {filteredWithdrawals.length === 0 ? (
+          {isLoading ? (
             <TableRow>
-              <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+              <TableCell colSpan={6} className="text-center py-8 text-muted-foreground text-xs">
+                Loading withdrawals...
+              </TableCell>
+            </TableRow>
+          ) : withdrawals.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                 No withdrawal requests found for this filter.
               </TableCell>
             </TableRow>
           ) : (
-            filteredWithdrawals.map((w) => (
-              <TableRow key={w.id}>
-                <TableCell className="font-mono text-xs font-semibold text-foreground">{w.id}</TableCell>
-                <TableCell className="text-xs font-medium">{w.organization_name}</TableCell>
+            withdrawals.map((w) => (
+              <TableRow key={w.uuid}>
+                <TableCell className="text-xs font-medium">{w.wallet?.organization?.name ?? `Wallet #${w.wallet_id}`}</TableCell>
                 <TableCell className="font-mono text-xs font-bold text-foreground">
                   {formatNaira(w.amount_cents)}
                 </TableCell>
                 <TableCell className="text-xs">
-                  <span className="font-semibold text-foreground">{w.bank_name}</span>
+                  <span className="font-semibold text-foreground">{w.destination_details?.bank_name ?? '—'}</span>
                   <span className="text-muted-foreground block text-[11px]">
-                    {w.account_number} • {w.account_name}
+                    {w.destination_details?.account_number} • {w.destination_details?.account_name}
                   </span>
                 </TableCell>
                 <TableCell>
@@ -105,14 +121,16 @@ export function WithdrawalsPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => rejectWithdrawal(w.id)}
+                            disabled={rejectWithdrawal.isPending}
+                            onClick={() => rejectWithdrawal.mutate(w.uuid)}
                             className="h-7 text-xs border-rose-500/30 text-rose-600 hover:bg-rose-500/10"
                           >
                             Reject
                           </Button>
                           <Button
                             size="sm"
-                            onClick={() => approveWithdrawal(w.id)}
+                            disabled={approveWithdrawal.isPending}
+                            onClick={() => approveWithdrawal.mutate(w.uuid)}
                             className="h-7 text-xs bg-sky-600 hover:bg-sky-700 text-white"
                           >
                             Approve Payout
@@ -120,11 +138,11 @@ export function WithdrawalsPage() {
                         </>
                       )}
 
-                      {/* Sequential Rule: Mark Paid only valid after Approve */}
                       {w.status === 'approved' && (
                         <Button
                           size="sm"
-                          onClick={() => markWithdrawalPaid(w.id)}
+                          disabled={markWithdrawalPaid.isPending}
+                          onClick={() => markWithdrawalPaid.mutate(w.uuid)}
                           className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                         >
                           Mark Paid (Settled)
@@ -138,6 +156,8 @@ export function WithdrawalsPage() {
           )}
         </TableBody>
       </Table>
+
+      <OffsetPagination page={page} totalPages={totalPages} totalItems={totalItems} perPage={perPage} onPageChange={setPage} />
     </div>
   );
 }

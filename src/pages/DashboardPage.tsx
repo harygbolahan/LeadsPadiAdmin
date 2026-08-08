@@ -16,21 +16,19 @@ import {
   Calendar,
   Sparkles,
 } from 'lucide-react';
-import { useAdminStore } from '@/stores/useAdminStore';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
+import { useDashboardSummary, useDashboardQueues } from '@/hooks/api/useDashboard';
 import { Badge } from '@/components/ui/Badge';
 import { formatNaira, formatDate } from '@/lib/formatters';
 
 export function DashboardPage() {
-  const campaigns = useAdminStore((s) => s.campaigns);
-  const organizations = useAdminStore((s) => s.organizations);
-  const withdrawals = useAdminStore((s) => s.withdrawals);
-  const supportTickets = useAdminStore((s) => s.supportTickets);
-  const fundings = useAdminStore((s) => s.fundings);
-
-  // Date range picker state (default last 30 days)
-  const today = new Date().toISOString().split('T')[0];
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0];
+  // Date range picker state (default last 30 days) — clamped to <=366 days client-side
+  // since the backend's own range-cap error on this endpoint carries no `error_code`.
+  const now = new Date();
+  const today = now.toISOString().split('T')[0];
+  const thirtyDaysAgoDate = new Date(now);
+  thirtyDaysAgoDate.setDate(thirtyDaysAgoDate.getDate() - 30);
+  const thirtyDaysAgo = thirtyDaysAgoDate.toISOString().split('T')[0];
 
   const [fromDate, setFromDate] = useState(thirtyDaysAgo);
   const [toDate, setToDate] = useState(today);
@@ -54,29 +52,20 @@ export function DashboardPage() {
     }
   };
 
-  // Permission checks for attention queues
+  const rangeValid = !dateError;
+  const { data: summary } = useDashboardSummary(fromDate, rangeValid ? toDate : fromDate);
+  const { data: queues } = useDashboardQueues();
+
+  // Permission checks for attention queues (server also filters `queues` per-caller,
+  // so these are purely for section headers/empty-state text, not access control)
   const canViewCampaigns = useAdminPermission('campaigns.view');
   const canReviewWithdrawals = useAdminPermission('withdrawals.review');
   const canManageSupport = useAdminPermission('support.manage');
 
-  // Attention Queues computed data
-  const pendingCampaigns = campaigns
-    .filter((c) => c.status === 'pending_review')
-    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()); // Oldest first
-
-  const syncFailedCampaigns = campaigns.filter((c) => c.status === 'sync_failed');
-  const pendingWithdrawals = withdrawals.filter((w) => w.status === 'pending');
-  const openTickets = supportTickets.filter((t) => t.status === 'open');
-
-  // KPI Calculations
-  const completedUnits = campaigns.reduce((acc, c) => acc + c.completed_units, 0);
-  const totalSpendCents = campaigns.reduce((acc, c) => acc + c.spend_cents, 0);
-  const activeAdvertisers = organizations.filter((o) => o.status === 'active').length;
-  const newAdvertisersCount = 3;
-  const platformFeeRevenueCents = Math.round(totalSpendCents * 0.075);
-  const taxRevenueCents = Math.round(totalSpendCents * 0.075);
-  const fundingVolumeCents = fundings.reduce((acc, f) => acc + f.amount_cents, 0);
-  const withdrawalVolumeCents = withdrawals.reduce((acc, w) => acc + w.amount_cents, 0);
+  const pendingCampaigns = queues?.pending_campaigns?.items ?? [];
+  const syncFailedCampaigns = queues?.sync_failed_campaigns?.items ?? [];
+  const pendingWithdrawals = queues?.pending_withdrawals?.items ?? [];
+  const openTickets = queues?.open_support_tickets?.items ?? [];
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -157,10 +146,8 @@ export function DashboardPage() {
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-3xl font-extrabold">{completedUnits.toLocaleString()}</div>
-            <span className="text-[11px] font-semibold text-white/80 mt-1 block">
-              ↑ 14.2% vs previous period
-            </span>
+            <div className="text-3xl font-extrabold">{(summary?.completed_units ?? 0).toLocaleString()}</div>
+            <span className="text-[11px] font-semibold text-white/80 mt-1 block">In selected range</span>
           </div>
         </motion.div>
 
@@ -177,7 +164,7 @@ export function DashboardPage() {
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-2xl font-extrabold font-mono">{formatNaira(totalSpendCents)}</div>
+            <div className="text-2xl font-extrabold font-mono">{formatNaira(summary?.spend_cents)}</div>
             <span className="text-[11px] font-semibold text-white/80 mt-1 block">
               Active Campaign Burn
             </span>
@@ -197,7 +184,7 @@ export function DashboardPage() {
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-3xl font-extrabold">{activeAdvertisers}</div>
+            <div className="text-3xl font-extrabold">{summary?.active_advertisers ?? 0}</div>
             <span className="text-[11px] font-semibold text-white/80 mt-1 block">
               Verified Corporate Orgs
             </span>
@@ -217,7 +204,7 @@ export function DashboardPage() {
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-3xl font-extrabold">+{newAdvertisersCount}</div>
+            <div className="text-3xl font-extrabold">+{summary?.new_advertisers ?? 0}</div>
             <span className="text-[11px] font-semibold text-white/80 mt-1 block">
               Joined in selected range
             </span>
@@ -237,10 +224,8 @@ export function DashboardPage() {
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-2xl font-extrabold font-mono">{formatNaira(platformFeeRevenueCents)}</div>
-            <span className="text-[11px] font-semibold text-white/80 mt-1 block">
-              7.5% Base Take Rate
-            </span>
+            <div className="text-2xl font-extrabold font-mono">{formatNaira(summary?.fee_revenue_cents)}</div>
+            <span className="text-[11px] font-semibold text-white/80 mt-1 block">In selected range</span>
           </div>
         </motion.div>
 
@@ -257,10 +242,8 @@ export function DashboardPage() {
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-2xl font-extrabold font-mono">{formatNaira(taxRevenueCents)}</div>
-            <span className="text-[11px] font-semibold text-white/80 mt-1 block">
-              7.5% Standard VAT
-            </span>
+            <div className="text-2xl font-extrabold font-mono">{formatNaira(summary?.tax_revenue_cents)}</div>
+            <span className="text-[11px] font-semibold text-white/80 mt-1 block">In selected range</span>
           </div>
         </motion.div>
 
@@ -277,7 +260,7 @@ export function DashboardPage() {
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-2xl font-extrabold font-mono">{formatNaira(fundingVolumeCents)}</div>
+            <div className="text-2xl font-extrabold font-mono">{formatNaira(summary?.funding_volume_cents)}</div>
             <span className="text-[11px] font-semibold text-white/80 mt-1 block">
               Bank Wire Inflows
             </span>
@@ -297,7 +280,7 @@ export function DashboardPage() {
             </div>
           </div>
           <div className="mt-4">
-            <div className="text-2xl font-extrabold font-mono">{formatNaira(withdrawalVolumeCents)}</div>
+            <div className="text-2xl font-extrabold font-mono">{formatNaira(summary?.withdrawal_volume_cents)}</div>
             <span className="text-[11px] font-semibold text-white/80 mt-1 block">
               Approved Payouts
             </span>
@@ -328,7 +311,7 @@ export function DashboardPage() {
                     <p className="text-[11px] text-muted-foreground">Sorted oldest first</p>
                   </div>
                 </div>
-                <Badge variant="warning">{pendingCampaigns.length} Pending</Badge>
+                <Badge variant="warning">{queues?.pending_campaigns?.count ?? 0} Pending</Badge>
               </div>
 
               <div className="space-y-2 flex-1">
@@ -337,21 +320,18 @@ export function DashboardPage() {
                     No pending campaigns awaiting moderation.
                   </p>
                 ) : (
-                  pendingCampaigns.slice(0, 5).map((campaign) => (
+                  pendingCampaigns.map((campaign) => (
                     <Link
-                      key={campaign.id}
-                      to={`/admin/campaigns/${campaign.id}`}
+                      key={campaign.uuid}
+                      to={`/admin/campaigns/${campaign.uuid}`}
                       className="flex items-center justify-between p-2.5 rounded-lg border bg-muted/20 hover:bg-muted/50 transition-colors text-xs"
                     >
                       <div className="truncate pr-2">
-                        <span className="font-semibold text-foreground block truncate">
-                          {campaign.title}
-                        </span>
+                        <span className="font-semibold text-foreground block truncate">{campaign.name}</span>
                         <span className="text-muted-foreground text-[11px]">
-                          {campaign.organization_name} • {formatDate(campaign.created_at)}
+                          Org #{campaign.organization_id} • {formatDate(campaign.created_at)}
                         </span>
                       </div>
-                      <Badge variant="outline">{formatNaira(campaign.total_budget_cents)}</Badge>
                     </Link>
                   ))
                 )}
@@ -378,10 +358,10 @@ export function DashboardPage() {
                   </div>
                   <div>
                     <h3 className="font-bold text-foreground text-sm">Sync-Failed Campaigns</h3>
-                    <p className="text-[11px] text-muted-foreground">Webhook & engine failure alerts</p>
+                    <p className="text-[11px] text-muted-foreground">Integration push failure alerts</p>
                   </div>
                 </div>
-                <Badge variant="destructive">{syncFailedCampaigns.length} Failed</Badge>
+                <Badge variant="destructive">{queues?.sync_failed_campaigns?.count ?? 0} Failed</Badge>
               </div>
 
               <div className="space-y-2 flex-1">
@@ -390,19 +370,15 @@ export function DashboardPage() {
                     All platform sync engines running clean.
                   </p>
                 ) : (
-                  syncFailedCampaigns.slice(0, 5).map((campaign) => (
+                  syncFailedCampaigns.map((campaign) => (
                     <Link
-                      key={campaign.id}
-                      to={`/admin/campaigns/${campaign.id}`}
+                      key={campaign.uuid}
+                      to={`/admin/campaigns/${campaign.uuid}`}
                       className="flex items-center justify-between p-2.5 rounded-lg border bg-rose-500/5 hover:bg-rose-500/10 transition-colors text-xs"
                     >
                       <div className="truncate pr-2">
-                        <span className="font-semibold text-foreground block truncate">
-                          {campaign.title}
-                        </span>
-                        <span className="text-muted-foreground text-[11px]">
-                          {campaign.organization_name} • {campaign.platform}
-                        </span>
+                        <span className="font-semibold text-foreground block truncate">{campaign.name}</span>
+                        <span className="text-muted-foreground text-[11px]">Org #{campaign.organization_id}</span>
                       </div>
                       <Badge variant="destructive">Retry Needed</Badge>
                     </Link>
@@ -434,7 +410,7 @@ export function DashboardPage() {
                     <p className="text-[11px] text-muted-foreground">Payout authorization stream</p>
                   </div>
                 </div>
-                <Badge variant="info">{pendingWithdrawals.length} Awaiting</Badge>
+                <Badge variant="info">{queues?.pending_withdrawals?.count ?? 0} Awaiting</Badge>
               </div>
 
               <div className="space-y-2 flex-1">
@@ -443,18 +419,14 @@ export function DashboardPage() {
                     No withdrawal requests pending approval.
                   </p>
                 ) : (
-                  pendingWithdrawals.slice(0, 5).map((withdrawal) => (
+                  pendingWithdrawals.map((withdrawal) => (
                     <div
-                      key={withdrawal.id}
+                      key={withdrawal.uuid}
                       className="flex items-center justify-between p-2.5 rounded-lg border bg-muted/20 text-xs"
                     >
                       <div>
-                        <span className="font-semibold text-foreground block">
-                          {withdrawal.organization_name}
-                        </span>
-                        <span className="text-muted-foreground text-[11px]">
-                          {withdrawal.bank_name} • {withdrawal.account_number}
-                        </span>
+                        <span className="font-semibold text-foreground block">Wallet #{withdrawal.wallet_id}</span>
+                        <span className="text-muted-foreground text-[11px]">{formatDate(withdrawal.created_at)}</span>
                       </div>
                       <span className="font-bold font-mono text-foreground">
                         {formatNaira(withdrawal.amount_cents)}
@@ -488,7 +460,7 @@ export function DashboardPage() {
                     <p className="text-[11px] text-muted-foreground">Unresolved advertiser tickets</p>
                   </div>
                 </div>
-                <Badge variant="success">{openTickets.length} Open</Badge>
+                <Badge variant="success">{queues?.open_support_tickets?.count ?? 0} Open</Badge>
               </div>
 
               <div className="space-y-2 flex-1">
@@ -497,19 +469,15 @@ export function DashboardPage() {
                     All support tickets resolved!
                   </p>
                 ) : (
-                  openTickets.slice(0, 5).map((ticket) => (
+                  openTickets.map((ticket) => (
                     <Link
-                      key={ticket.id}
-                      to={`/admin/support-tickets/${ticket.id}`}
+                      key={ticket.uuid}
+                      to={`/admin/support-tickets/${ticket.uuid}`}
                       className="flex items-center justify-between p-2.5 rounded-lg border bg-muted/20 hover:bg-muted/50 transition-colors text-xs"
                     >
                       <div className="truncate pr-2">
-                        <span className="font-semibold text-foreground block truncate">
-                          {ticket.subject}
-                        </span>
-                        <span className="text-muted-foreground text-[11px]">
-                          {ticket.organization_name}
-                        </span>
+                        <span className="font-semibold text-foreground block truncate">{ticket.subject}</span>
+                        <span className="text-muted-foreground text-[11px]">Org #{ticket.organization_id}</span>
                       </div>
                       <Badge variant={ticket.priority === 'urgent' ? 'destructive' : 'warning'}>
                         {ticket.priority}
