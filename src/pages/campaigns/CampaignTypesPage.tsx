@@ -38,10 +38,12 @@ export function CampaignTypesPage() {
   const [icon, setIcon] = useState('Sparkles');
   const [unitLabel, setUnitLabel] = useState('Unit');
   const [defaultPriceMajor, setDefaultPriceMajor] = useState(250);
+  const [pricePer1000Major, setPricePer1000Major] = useState<number | ''>('');
   const [minPriceMajor, setMinPriceMajor] = useState(150);
   const [maxPriceMajor, setMaxPriceMajor] = useState(1000);
   const [schemaJson, setSchemaJson] = useState(DEFAULT_SCHEMA_JSON);
   const [requiresAsset, setRequiresAsset] = useState(true);
+  const [fulfillmentMode, setFulfillmentMode] = useState<'manual_review' | 'auto'>('manual_review');
   const [sortOrder, setSortOrder] = useState(1);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -55,10 +57,12 @@ export function CampaignTypesPage() {
     setIcon('Twitter');
     setUnitLabel('Follower');
     setDefaultPriceMajor(250);
+    setPricePer1000Major('');
     setMinPriceMajor(150);
     setMaxPriceMajor(1000);
     setSchemaJson(DEFAULT_SCHEMA_JSON);
     setRequiresAsset(true);
+    setFulfillmentMode('manual_review');
     setSortOrder(campaignTypes.length + 1);
     setErrorMsg('');
     setIsModalOpen(true);
@@ -74,10 +78,12 @@ export function CampaignTypesPage() {
     setIcon(t.icon ?? '');
     setUnitLabel(t.unit_label);
     setDefaultPriceMajor(centsToMajor(t.default_unit_price_cents));
+    setPricePer1000Major(t.price_per_1000_cents != null ? centsToMajor(t.price_per_1000_cents) : '');
     setMinPriceMajor(centsToMajor(t.min_unit_price_cents));
     setMaxPriceMajor(centsToMajor(t.max_unit_price_cents));
     setSchemaJson(t.required_fields_schema ? JSON.stringify(t.required_fields_schema, null, 2) : DEFAULT_SCHEMA_JSON);
     setRequiresAsset(t.requires_asset);
+    setFulfillmentMode(t.fulfillment_mode);
     setSortOrder(t.sort_order);
     setErrorMsg('');
     setIsModalOpen(true);
@@ -121,10 +127,12 @@ export function CampaignTypesPage() {
       icon: icon || null,
       unit_label: unitLabel,
       default_unit_price_cents: majorToCents(defaultPriceMajor),
+      price_per_1000_cents: pricePer1000Major === '' ? null : majorToCents(pricePer1000Major),
       min_unit_price_cents: majorToCents(minPriceMajor),
       max_unit_price_cents: majorToCents(maxPriceMajor),
       required_fields_schema: schema,
       requires_asset: requiresAsset,
+      fulfillment_mode: fulfillmentMode,
       sort_order: Number(sortOrder),
     };
 
@@ -173,6 +181,7 @@ export function CampaignTypesPage() {
             <TableHead>Unit Label</TableHead>
             <TableHead>Pricing Limits (Default / Min / Max)</TableHead>
             <TableHead>Assets Required</TableHead>
+            <TableHead>Fulfillment</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Action</TableHead>
           </TableRow>
@@ -180,7 +189,7 @@ export function CampaignTypesPage() {
         <TableBody>
           {isLoading ? (
             <TableRow>
-              <TableCell colSpan={7} className="text-center py-8 text-muted-foreground text-xs">
+              <TableCell colSpan={8} className="text-center py-8 text-muted-foreground text-xs">
                 Loading campaign types...
               </TableCell>
             </TableRow>
@@ -197,6 +206,9 @@ export function CampaignTypesPage() {
                 </TableCell>
                 <TableCell className="text-xs font-medium">{t.unit_label}</TableCell>
                 <TableCell className="text-xs font-mono">
+                  <div className="text-foreground">
+                    Rate: <strong>{formatNaira(t.price_per_1000_cents ?? t.default_unit_price_cents * 1000)}</strong> / 1000
+                  </div>
                   <div>Default: <strong className="text-foreground">{formatNaira(t.default_unit_price_cents)}</strong></div>
                   <div className="text-[11px] text-muted-foreground">
                     Min: {formatNaira(t.min_unit_price_cents)} • Max: {formatNaira(t.max_unit_price_cents)}
@@ -205,6 +217,11 @@ export function CampaignTypesPage() {
                 <TableCell>
                   <Badge variant={t.requires_asset ? 'primary' : 'outline'}>
                     {t.requires_asset ? 'Yes' : 'No'}
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  <Badge variant={t.fulfillment_mode === 'auto' ? 'success' : 'outline'}>
+                    {t.fulfillment_mode === 'auto' ? 'Auto-Fulfill' : 'Manual Review'}
                   </Badge>
                 </TableCell>
                 <TableCell>
@@ -341,6 +358,24 @@ export function CampaignTypesPage() {
             <span className="text-xs font-bold text-foreground block">
               Pricing Configuration (Naira Major Units → Stored in Integer Cents)
             </span>
+            <div>
+              <label className="block text-[11px] text-muted-foreground mb-1">Price per 1000 (₦) — headline catalog rate</label>
+              <input
+                type="number"
+                step="1"
+                value={pricePer1000Major}
+                onChange={(e) => {
+                  const val = e.target.value === '' ? '' : Number(e.target.value);
+                  setPricePer1000Major(val);
+                  if (val !== '') setDefaultPriceMajor(val / 1000);
+                }}
+                placeholder="e.g. 1000"
+                className="w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-mono font-semibold"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Display-only catalog rate — auto-fills Default Unit Price below (still editable independently; budget math always uses Default/Min/Max).
+              </p>
+            </div>
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <label className="block text-[11px] text-muted-foreground mb-1">Default Unit Price (₦)</label>
@@ -403,6 +438,34 @@ export function CampaignTypesPage() {
             <label htmlFor="requiresAsset" className="text-xs font-semibold text-foreground">
               Requires Asset Upload on Submission
             </label>
+          </div>
+
+          {/* Fulfillment mode */}
+          <div className="rounded-xl border bg-muted/30 p-3 space-y-2">
+            <span className="text-xs font-bold text-foreground block">Fulfillment Mode</span>
+            <div className="flex gap-4">
+              <label className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="radio"
+                  name="fulfillmentMode"
+                  checked={fulfillmentMode === 'manual_review'}
+                  onChange={() => setFulfillmentMode('manual_review')}
+                />
+                Manual Review
+              </label>
+              <label className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="radio"
+                  name="fulfillmentMode"
+                  checked={fulfillmentMode === 'auto'}
+                  onChange={() => setFulfillmentMode('auto')}
+                />
+                Auto-Fulfill
+              </label>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Auto-Fulfill instantly reserves budget and pushes to the integration on submit — subject to the global "Require Campaign Review" kill switch in Platform Settings (when that's on, every type goes to manual review regardless of this setting).
+            </p>
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t">
