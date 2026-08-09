@@ -103,6 +103,36 @@ export function RolesPage() {
     }
   };
 
+  const formatPermissionLabel = (perm: string): string => {
+    const parts = perm.split('.');
+    if (parts.length === 2) {
+      const [resource, action] = parts;
+      const resourceNames: Record<string, string> = {
+        campaigns: 'Campaigns',
+        users: 'Users',
+        wallets: 'Wallets',
+        withdrawals: 'Payouts',
+        coupons: 'Coupons',
+        audit_logs: 'Audit Logs',
+        reports: 'Reports',
+        settings: 'Settings',
+        roles: 'Roles & Permissions',
+        support: 'Support Tickets',
+      };
+      const actionNames: Record<string, string> = {
+        view: 'View',
+        manage: 'Manage',
+        approve: 'Approve',
+        review: 'Review & Process',
+        adjust: 'Adjust Balances',
+      };
+      const actionStr = actionNames[action] || action;
+      const resourceStr = resourceNames[resource] || resource;
+      return `${actionStr} ${resourceStr}`;
+    }
+    return perm.replace(/_/g, ' ');
+  };
+
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -110,16 +140,16 @@ export function RolesPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
             <ShieldCheck className="h-6 w-6 text-primary" />
-            Roles & Permissions Management
+            Roles & Access Permissions
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Configure system authorization roles, permission catalogs, and admin user assignments.
+            Manage administrative access levels, operational permissions, and team member role assignments.
           </p>
         </div>
         {canManage && (
           <Button onClick={openCreateModal} className="gap-2">
             <Plus className="h-4 w-4" />
-            Create New Role
+            Create Custom Role
           </Button>
         )}
       </div>
@@ -132,27 +162,27 @@ export function RolesPage() {
 
           return (
             <div key={role.id} className="rounded-2xl border bg-card p-6 shadow-xs flex flex-col justify-between space-y-4">
-              <div className="space-y-2">
+              <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <h3 className="text-lg font-bold text-foreground">{role.name}</h3>
-                    {isSystemRole && <Badge variant="primary">Built-in System Role</Badge>}
+                    {isSystemRole && <Badge variant="primary">System Standard Role</Badge>}
                   </div>
                   <span className="text-xs font-semibold text-muted-foreground">
-                    {role.users_count !== undefined ? `${role.users_count} Users Assigned` : ''}
+                    {role.users_count !== undefined ? `${role.users_count} Team Members Assigned` : ''}
                   </span>
                 </div>
 
                 {/* Permission Chips */}
-                <div className="flex flex-wrap gap-1.5 pt-2">
+                <div className="flex flex-wrap gap-1.5 pt-1">
                   {isSuperAdmin ? (
-                    <Badge variant="success" className="py-1 px-3">
-                      ⚡ Bypasses all permission checks (Gate::before)
+                    <Badge variant="success" className="py-1 px-3 text-xs font-semibold">
+                      ⚡ Full System Access (Unrestricted Administrator)
                     </Badge>
                   ) : (
                     role.permissions.map((perm) => (
-                      <Badge key={perm} variant="outline" className="text-[11px]">
-                        {perm}
+                      <Badge key={perm} variant="outline" className="text-xs py-0.5 px-2 font-medium">
+                        {formatPermissionLabel(perm)}
                       </Badge>
                     ))
                   )}
@@ -196,22 +226,20 @@ export function RolesPage() {
         onClose={() => setDeletingRoleId(null)}
         onConfirm={() => deletingRoleId && deleteRole.mutate(deletingRoleId)}
         title="Delete Role"
-        description="Are you sure you want to delete this custom admin role? Admins currently holding it are automatically reassigned to the Support role. If this is the last role granting roles.manage, the request fails with an un-enveloped 500 — that's a real backend gap, not a bug in this UI."
+        description="Are you sure you want to delete this custom administrative role? Any team members currently assigned to this role will automatically be reassigned to the standard Support role."
         variant="danger"
         confirmText="Delete Role"
       />
 
-      {/* Assign Role to Admin User Section (Lookup-by-UUID — there is no admin-user list/search endpoint) */}
+      {/* Assign Role to Admin User Section */}
       <div className="rounded-2xl border bg-card p-6 shadow-xs space-y-4">
         <div>
           <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
             <UserPlus className="h-5 w-5 text-primary" />
-            Assign Role to Admin User (Lookup by UUID)
+            Assign Role to Team Member
           </h2>
           <p className="text-xs text-muted-foreground mt-1">
-            There is no admin-user directory in this API — you need the target admin's UUID from elsewhere (e.g. an
-            invite email or audit log entry). <code className="font-mono">PATCH /admin/admin-users/:uuid/roles</code>{' '}
-            replaces their entire role assignment.
+            Enter an administrator user's unique ID to update their assigned system role and access scope.
           </p>
         </div>
 
@@ -222,7 +250,7 @@ export function RolesPage() {
         <form onSubmit={handleAssignRoleSubmit} className="flex flex-col sm:flex-row items-end gap-3 max-w-xl">
           <div className="flex-1 w-full">
             <label className="block text-xs font-semibold text-foreground mb-1">
-              Admin User UUID
+              Admin User ID (UUID)
             </label>
             <input
               type="text"
@@ -263,7 +291,7 @@ export function RolesPage() {
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         title="Create Custom Admin Role"
-        description="Select permissions from the fixed catalog."
+        description="Select the operational permissions to grant to this custom role."
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4 pt-2">
           {errorMsg && (
@@ -301,7 +329,10 @@ export function RolesPage() {
                     }`}
                   >
                     <input type="checkbox" checked={isChecked} readOnly className="mt-0.5 rounded border" />
-                    <span className="font-semibold text-xs text-foreground font-mono">{perm}</span>
+                    <div>
+                      <span className="font-semibold text-xs text-foreground block">{formatPermissionLabel(perm)}</span>
+                      <span className="text-[10px] text-muted-foreground font-mono">{perm}</span>
+                    </div>
                   </button>
                 );
               })}
@@ -324,7 +355,7 @@ export function RolesPage() {
         isOpen={!!editingRole}
         onClose={() => setEditingRole(null)}
         title={`Edit Permissions: ${editingRole?.name}`}
-        description="Toggle permissions to update role scope (full overwrite, not a merge)."
+        description="Select or deselect permissions to update this role's access scope."
       >
         <form onSubmit={handleEditSubmit} className="space-y-4 pt-2">
           {errorMsg && (
@@ -349,7 +380,10 @@ export function RolesPage() {
                     }`}
                   >
                     <input type="checkbox" checked={isChecked} readOnly className="mt-0.5 rounded border" />
-                    <span className="font-semibold text-xs text-foreground font-mono">{perm}</span>
+                    <div>
+                      <span className="font-semibold text-xs text-foreground block">{formatPermissionLabel(perm)}</span>
+                      <span className="text-[10px] text-muted-foreground font-mono">{perm}</span>
+                    </div>
                   </button>
                 );
               })}

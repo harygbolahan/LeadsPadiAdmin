@@ -246,7 +246,7 @@ export function CouponsPage() {
         onClose={() => setDeletingCouponUuid(null)}
         onConfirm={() => deletingCouponUuid && deleteCoupon.mutate(deletingCouponUuid)}
         title="Delete Promotional Coupon"
-        description="Are you sure you want to delete this promotional coupon (soft delete)? Advertisers will no longer be able to redeem it; existing redemption history is preserved."
+        description="Are you sure you want to delete this promotional coupon? Advertisers will no longer be able to apply or redeem it."
         variant="danger"
         confirmText="Delete Coupon"
       />
@@ -256,7 +256,7 @@ export function CouponsPage() {
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
         title="Create Promotional Coupon"
-        description="All fields including code, type, and value are set upon creation."
+        description="Configure new deposit bonus or discount code settings."
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4 pt-2">
           {errorMsg && (
@@ -373,12 +373,12 @@ export function CouponsPage() {
         </form>
       </Modal>
 
-      {/* Edit Coupon Modal (Only patchable fields enabled: is_enabled, expires_at, max_redemptions) */}
+      {/* Edit Coupon Modal */}
       <Modal
         isOpen={!!editingCoupon}
         onClose={() => setEditingCoupon(null)}
-        title={`Patch Coupon: ${editingCoupon?.code}`}
-        description="Note: Code, type, value, min-deposit, and max-per-org are immutable after creation."
+        title={`Edit Coupon Settings: ${editingCoupon?.code}`}
+        description="Update expiration date, total redemptions cap, or active status."
       >
         <form onSubmit={handleEditSubmit} className="space-y-4 pt-2">
           {errorMsg && (

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Wallet, AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { useConfirmFunding, useRejectFunding } from '@/hooks/api/useWallets';
 import { useAdminPermission } from '@/hooks/useAdminPermission';

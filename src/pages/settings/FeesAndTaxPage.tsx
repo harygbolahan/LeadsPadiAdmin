@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Percent, Check, Edit2, AlertTriangle } from 'lucide-react';
+import { Percent, Check, Edit2, AlertTriangle, ShieldCheck } from 'lucide-react';
 import {
   useFeeComponents,
   useUpdateFeeComponent,
@@ -31,8 +31,7 @@ export function FeesAndTaxPage() {
   const [taxSaved, setTaxSaved] = useState(false);
   const [taxError, setTaxError] = useState('');
 
-  // Seed the editable form from the fetched setting once, on the render that first
-  // sees it — React's recommended "adjust state during render" pattern, avoids an effect.
+  // Seed the editable form from the fetched setting once
   const [taxSynced, setTaxSynced] = useState(false);
   if (taxSetting && !taxSynced) {
     setTaxSynced(true);
@@ -79,10 +78,10 @@ export function FeesAndTaxPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
           <Percent className="h-6 w-6 text-primary" />
-          Fee Components & Tax Settings
+          Fees & Tax Configuration
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Manage commission take rates, network service fees, and value-added tax (VAT).
+          Configure platform service fees, commission rates, and value-added tax (VAT) settings.
         </p>
       </div>
 
@@ -91,20 +90,19 @@ export function FeesAndTaxPage() {
         <div>
           <h2 className="text-lg font-bold text-foreground">Platform Fee Components</h2>
           <p className="text-xs text-muted-foreground">
-            Commission and handling fee rates automatically applied to campaign spends. Only enabled components are
-            listed here — there is no API to view a disabled one afterward.
+            Active service fees and commissions automatically applied during checkout and wallet funding.
           </p>
         </div>
 
         {feeError && (
-          <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600">{feeError}</div>
+          <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-xs font-semibold text-rose-600">{feeError}</div>
         )}
 
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Fee Component Name</TableHead>
-              <TableHead>Rate</TableHead>
+              <TableHead>Applied Rate</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Action</TableHead>
             </TableRow>
@@ -116,7 +114,7 @@ export function FeesAndTaxPage() {
                   {fee.display_name}
                   <span className="text-[11px] text-muted-foreground block font-mono">{fee.trigger_event}</span>
                 </TableCell>
-                <TableCell className="font-mono text-sm font-bold">
+                <TableCell className="font-mono text-xs font-bold">
                   {editingCode === fee.code ? (
                     <div className="space-y-1">
                       <input
@@ -126,12 +124,12 @@ export function FeesAndTaxPage() {
                         max="100"
                         value={tempRate}
                         onChange={(e) => setTempRate(Number(e.target.value))}
-                        className="w-24 rounded border bg-background px-2 py-1 text-xs font-mono"
+                        className="w-24 rounded-lg border bg-background px-2.5 py-1 text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary"
                       />
                       {fee.rate_type === 'flat' && (
                         <div className="flex items-start gap-1 text-[10px] text-amber-600 dark:text-amber-400">
                           <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
-                          <span>Flat fees are cents, but the API caps this field at 100 regardless — max $1.00.</span>
+                          <span>Flat fee values are set in cents (max $1.00 / 100¢).</span>
                         </div>
                       )}
                     </div>
@@ -143,7 +141,7 @@ export function FeesAndTaxPage() {
                 </TableCell>
                 <TableCell>
                   <Badge variant={fee.is_enabled ? 'success' : 'outline'}>
-                    {fee.is_enabled ? 'Enabled' : 'Disabled'}
+                    {fee.is_enabled ? 'Active' : 'Disabled'}
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right">
@@ -189,44 +187,58 @@ export function FeesAndTaxPage() {
       {/* Tax Settings Form */}
       <div className="rounded-2xl border bg-card p-6 shadow-xs space-y-4">
         <div>
-          <h2 className="text-lg font-bold text-foreground">Tax Settings Configuration</h2>
-          <p className="text-xs text-muted-foreground">
-            Configure global VAT calculation and tax label displayed on advertiser invoices.
+          <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-primary" />
+            Tax Calculation Settings
+          </h2>
+          <p className="text-xs text-muted-foreground mt-1">
+            Configure global Value-Added Tax (VAT) rate and invoice itemization labels.
           </p>
         </div>
 
         <form onSubmit={handleTaxSubmit} className="space-y-4 max-w-lg">
           {taxError && (
-            <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600">{taxError}</div>
+            <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600">{taxError}</div>
           )}
 
-          <div className="flex items-center gap-3 p-3 rounded-xl border bg-muted/20">
-            <input
-              type="checkbox"
-              id="taxEnabled"
-              checked={taxEnabled}
-              onChange={(e) => setTaxEnabled(e.target.checked)}
-              className="h-4 w-4 rounded border"
-            />
-            <label htmlFor="taxEnabled" className="text-xs font-semibold text-foreground">
-              Enable Automatic Tax Calculation on Checkouts
-            </label>
-          </div>
+          <button
+            type="button"
+            onClick={() => canManage && setTaxEnabled(!taxEnabled)}
+            disabled={!canManage}
+            className={`w-full flex items-center justify-between p-3.5 rounded-xl border transition-all text-xs font-semibold ${
+              taxEnabled
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-border bg-muted/20 text-muted-foreground'
+            }`}
+          >
+            <span>Automatic Tax Calculation on Checkout</span>
+            <div
+              className={`w-9 h-5 rounded-full p-0.5 transition-colors ${
+                taxEnabled ? 'bg-emerald-500' : 'bg-muted-foreground/30'
+              }`}
+            >
+              <div
+                className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                  taxEnabled ? 'translate-x-4' : 'translate-x-0'
+                }`}
+              />
+            </div>
+          </button>
 
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1">Tax Label</label>
+            <label className="block text-xs font-semibold text-foreground mb-1">Tax Label (Invoice Description)</label>
             <input
               type="text"
               value={taxLabel}
               onChange={(e) => setTaxLabel(e.target.value)}
-              placeholder="e.g. VAT (Value Added Tax)"
+              placeholder="e.g. VAT (7.5%)"
               required
-              className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full rounded-xl border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1">Tax Rate (%)</label>
+            <label className="block text-xs font-semibold text-foreground mb-1">Tax Rate Percentage (%)</label>
             <input
               type="number"
               step="0.1"
@@ -235,7 +247,7 @@ export function FeesAndTaxPage() {
               value={taxRate}
               onChange={(e) => setTaxRate(Number(e.target.value))}
               required
-              className="w-full rounded-lg border bg-background px-3 py-2 text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full rounded-xl border bg-background px-3 py-2 text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 

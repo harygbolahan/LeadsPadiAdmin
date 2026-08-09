@@ -5,6 +5,7 @@ import { useAssignTicket, useUpdateTicketStatus, useAddTicketMessage } from '@/h
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { formatDateTime } from '@/lib/formatters';
 import { ApiError } from '@/lib/apiClient';
 import type { SupportTicket, TicketStatus } from '@/types/admin';
@@ -14,11 +15,6 @@ export function TicketDetailPage() {
   const location = useLocation();
   const stateTicket = (location.state as { ticket?: SupportTicket } | null)?.ticket;
 
-  // No single-ticket GET exists on this API — the list response omits `messages`
-  // entirely (confirmed live; not even an empty array, despite what support-tickets.md
-  // claims), and the only way to see the full thread is the response from
-  // assign/status/reply. The summary passed via router state from the list seeds the
-  // view; taking any action below replaces it with the full ticket (now including messages).
   const [ticket, setTicket] = useState<SupportTicket | null>(
     stateTicket ? { ...stateTicket, messages: stateTicket.messages ?? [] } : null,
   );
@@ -31,12 +27,11 @@ export function TicketDetailPage() {
   const [replyMessage, setReplyMessage] = useState('');
   const [actionError, setActionError] = useState('');
 
+  // Status Change Confirmation Modal State
+  const [pendingStatusChange, setPendingStatusChange] = useState<TicketStatus | null>(null);
+
   if (!id) return null;
 
-  // `assign`/`status` responses omit `messages` entirely (confirmed live — not even an
-  // empty array, despite the doc claiming a full SupportTicketResource); only the
-  // `messages` (reply) response actually populates it. Fall back to whatever thread
-  // we already had loaded rather than silently dropping it.
   const applyTicketUpdate = (updated: SupportTicket) =>
     setTicket((prev) => ({ ...updated, messages: updated.messages ?? prev?.messages ?? [] }));
 
@@ -49,12 +44,21 @@ export function TicketDetailPage() {
     }
   };
 
-  const handleStatusChange = async (status: TicketStatus) => {
+  const handleExecuteStatusChange = async (status: TicketStatus) => {
     setActionError('');
     try {
       applyTicketUpdate(await updateTicketStatus.mutateAsync({ ticketId: id, status }));
+      setPendingStatusChange(null);
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
+  };
+
+  const handleSelectStatus = (status: TicketStatus) => {
+    if (status === 'closed' || status === 'resolved') {
+      setPendingStatusChange(status);
+    } else {
+      handleExecuteStatusChange(status);
     }
   };
 
@@ -91,9 +95,8 @@ export function TicketDetailPage() {
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-start gap-3 text-xs text-amber-700 dark:text-amber-300">
           <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
           <div>
-            <strong className="block">Ticket details unavailable.</strong>
-            This admin API has no single-ticket lookup — open this ticket from the list to see its subject and
-            thread, or take an assign/status/reply action below (using the ID from the URL) to load it.
+            <strong className="block">Ticket summary notice</strong>
+            To load the complete message thread for this ticket, send a reply or re-assign the ticket status.
           </div>
         </div>
       )}
@@ -116,7 +119,6 @@ export function TicketDetailPage() {
 
             {canManage && (
               <div className="flex flex-wrap items-center gap-3 border-t md:border-t-0 pt-4 md:pt-0">
-                {/* Assign (self-assign only — unassign is broken server-side, see support-tickets.md) */}
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground font-medium">Assign:</span>
                   <Button
@@ -131,14 +133,13 @@ export function TicketDetailPage() {
                   </Button>
                 </div>
 
-                {/* Status Select */}
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground font-medium">Status:</span>
                   <select
                     value={ticket.status}
                     disabled={updateTicketStatus.isPending}
-                    onChange={(e) => handleStatusChange(e.target.value as TicketStatus)}
-                    className="rounded-lg border bg-background px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+                    onChange={(e) => handleSelectStatus(e.target.value as TicketStatus)}
+                    className="rounded-xl border bg-background px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
                   >
                     <option value="open">Open</option>
                     <option value="pending">Pending</option>
@@ -152,7 +153,7 @@ export function TicketDetailPage() {
 
           <div className="rounded-xl border bg-muted/20 p-3 text-xs flex items-center justify-between">
             <span className="text-muted-foreground">
-              Current Assigned Admin:{' '}
+              Current Assigned Staff:{' '}
               <strong className="text-foreground">{ticket.assigned_to_admin?.name ?? 'Unassigned'}</strong>
             </span>
             <span className="text-muted-foreground">Updated: {formatDateTime(ticket.updated_at)}</span>
@@ -167,7 +168,7 @@ export function TicketDetailPage() {
 
           {ticket.messages.length === 0 ? (
             <p className="text-xs text-muted-foreground italic py-4 text-center border rounded-xl">
-              No messages loaded yet — reply below, or take an assign/status action, to fetch the current thread.
+              No messages loaded yet — post a reply below to view the latest conversation history.
             </p>
           ) : (
             <div className="space-y-4">
@@ -185,7 +186,7 @@ export function TicketDetailPage() {
                       <div className="flex items-center gap-2">
                         {isAdmin ? (
                           <Badge variant="primary" className="gap-1">
-                            <ShieldCheck className="h-3 w-3" /> Admin Staff
+                            <ShieldCheck className="h-3 w-3" /> Admin Support
                           </Badge>
                         ) : (
                           <Badge variant="outline">Advertiser User</Badge>
@@ -207,13 +208,13 @@ export function TicketDetailPage() {
       {canManage && (!ticket || ticket.status !== 'closed') && (
         <form onSubmit={handleSendReply} className="rounded-2xl border bg-card p-4 shadow-xs space-y-3">
           <label className="block text-xs font-semibold text-foreground">
-            Add Admin Response Reply
+            Add Official Support Response
           </label>
           <textarea
             rows={4}
             value={replyMessage}
             onChange={(e) => setReplyMessage(e.target.value)}
-            placeholder="Type your official admin support response..."
+            placeholder="Type your official support response to the advertiser..."
             required
             className="w-full rounded-xl border bg-background p-3 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
           />
@@ -226,9 +227,22 @@ export function TicketDetailPage() {
       )}
 
       {ticket?.status === 'closed' && (
-        <p className="text-xs text-muted-foreground italic">
-          This ticket is closed and cannot receive further messages — change its status first if it needs reopening.
+        <p className="text-xs text-muted-foreground italic text-center py-2 border rounded-xl">
+          This support ticket is closed. Re-open its status to send additional replies.
         </p>
+      )}
+
+      {/* Status Confirmation Modal */}
+      {pendingStatusChange && (
+        <ConfirmModal
+          isOpen={!!pendingStatusChange}
+          onClose={() => setPendingStatusChange(null)}
+          onConfirm={() => handleExecuteStatusChange(pendingStatusChange)}
+          title={`Mark Ticket as ${pendingStatusChange === 'resolved' ? 'Resolved' : 'Closed'}`}
+          description={`Are you sure you want to change the status of this ticket to "${pendingStatusChange}"?`}
+          variant={pendingStatusChange === 'closed' ? 'warning' : 'info'}
+          confirmText={`Confirm ${pendingStatusChange === 'resolved' ? 'Resolution' : 'Close Ticket'}`}
+        />
       )}
     </div>
   );
