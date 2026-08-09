@@ -100,49 +100,70 @@ function NavItemRow({ item, onClick }: { item: NavItem; onClick?: () => void }) 
       onClick={onClick}
       className={({ isActive }) =>
         cn(
-          'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all',
+          'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150',
           isActive
-            ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
-            : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+            ? 'bg-sidebar-primary text-white shadow-md shadow-sidebar-primary/40'
+            : 'text-white/60 hover:bg-white/8 hover:text-white/90'
         )
       }
     >
-      <Icon className="h-4 w-4 shrink-0" />
-      <span>{item.label}</span>
+      {({ isActive }) => (
+        <>
+          <span
+            className={cn(
+              'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-all duration-150',
+              isActive
+                ? 'bg-white/20'
+                : 'bg-white/5 group-hover:bg-white/10'
+            )}
+          >
+            <Icon className="h-3.5 w-3.5" />
+          </span>
+          <span className="truncate">{item.label}</span>
+        </>
+      )}
     </NavLink>
   );
 }
 
 export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-sidebar">
+    <div className="flex flex-col h-full" style={{ background: 'var(--sidebar)' }}>
       {/* Brand Header */}
-      <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-6">
+      <div className="flex h-16 items-center justify-between px-5 border-b border-white/7">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground font-extrabold shadow-md text-lg">
+          {/* Logo mark */}
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sidebar-primary text-white font-extrabold text-base shadow-lg shadow-sidebar-primary/40">
             C
+            {/* Glow accent */}
+            <span className="absolute inset-0 rounded-xl opacity-30 blur-sm bg-sidebar-primary" />
           </div>
-          <div className="flex flex-col">
-            <span className="font-bold tracking-tight text-sidebar-foreground text-base leading-tight">
+          <div className="flex flex-col leading-none">
+            <span className="font-bold text-white text-[15px] tracking-tight">
               CampaignHQ
             </span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-sidebar-primary mt-0.5">
               Admin Console
             </span>
           </div>
         </div>
         {onMobileClose && (
-          <Button variant="ghost" size="sm" onClick={onMobileClose} className="md:hidden p-1 text-sidebar-foreground">
-            <X className="h-5 w-5" />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onMobileClose}
+            className="md:hidden p-1.5 text-white/50 hover:text-white hover:bg-white/10 rounded-lg"
+          >
+            <X className="h-4 w-4" />
           </Button>
         )}
       </div>
 
       {/* Navigation Groups */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-white/10">
         {NAV_GROUPS.map((group) => (
-          <div key={group.groupName} className="space-y-1">
-            <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70 mb-1">
+          <div key={group.groupName} className="space-y-0.5">
+            <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-white/30">
               {group.groupName}
             </div>
             {group.items.map((item) => (
@@ -152,11 +173,14 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
         ))}
       </div>
 
-      {/* Footer info */}
-      <div className="border-t border-sidebar-border p-4 text-xs text-muted-foreground flex items-center justify-between">
-        <span>v1.0.0-scaffold</span>
-        <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
-          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+      {/* Footer — version + live indicator */}
+      <div className="border-t border-white/7 px-5 py-4 flex items-center justify-between">
+        <span className="text-[11px] text-white/30 font-medium">v1.0.0</span>
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+          </span>
           Live
         </span>
       </div>
@@ -165,12 +189,12 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
 
   return (
     <>
-      {/* Desktop Sidebar (hidden on mobile) */}
-      <aside className="hidden md:flex w-64 shrink-0 border-r border-sidebar-border bg-sidebar flex-col h-screen sticky top-0">
+      {/* Desktop Sidebar */}
+      <aside className="hidden md:flex w-64 shrink-0 flex-col h-screen sticky top-0" style={{ background: 'var(--sidebar)' }}>
         {sidebarContent}
       </aside>
 
-      {/* Mobile Drawer (visible on small viewports) */}
+      {/* Mobile Drawer */}
       <AnimatePresence>
         {mobileOpen && (
           <div className="fixed inset-0 z-50 md:hidden">
@@ -179,7 +203,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={onMobileClose}
-              className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+              className="fixed inset-0 bg-black/60 backdrop-blur-sm"
             />
             <motion.div
               initial={{ x: '-100%' }}

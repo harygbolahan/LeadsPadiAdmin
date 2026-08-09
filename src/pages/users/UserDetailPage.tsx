@@ -8,6 +8,13 @@ import {
   Edit3,
   CheckCircle2,
   Ban,
+  Building2,
+  FileText,
+  Calendar,
+  Layers,
+  Receipt,
+  CreditCard,
+  ChevronRight,
 } from 'lucide-react';
 import {
   useUser,
@@ -45,7 +52,12 @@ export function UserDetailPage() {
   const [confirmBillingOpen, setConfirmBillingOpen] = useState(false);
 
   if (isLoading || !user) {
-    return <div className="text-center py-16 text-sm text-muted-foreground">Loading user...</div>;
+    return (
+      <div className="flex flex-col items-center justify-center py-24 gap-3 text-muted-foreground">
+        <div className="h-6 w-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        <span className="text-sm font-medium">Fetching advertiser record…</span>
+      </div>
+    );
   }
 
   const handleOpenCreditModal = () => {
@@ -67,48 +79,58 @@ export function UserDetailPage() {
   };
 
   return (
-    <div className="space-y-8">
-      {/* Back link */}
+    <div className="space-y-6 pb-12">
+      {/* ── Breadcrumb ── */}
       <Link
         to="/admin/users"
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-medium"
+        className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors group"
       >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Back to Users Directory
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+          <ArrowLeft className="h-3.5 w-3.5" />
+        </span>
+        Back to Advertisers Directory
       </Link>
 
-      {/* Profile Header & Sensitive Actions */}
-      <div className="rounded-2xl border bg-card p-6 shadow-xs space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* ── Hero Profile Card ── */}
+      <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary font-bold text-xl">
-              <UserIcon className="h-7 w-7" />
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary font-extrabold text-2xl shrink-0">
+              {user.name ? user.name.slice(0, 2).toUpperCase() : <UserIcon className="h-8 w-8" />}
             </div>
-            <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-xl font-bold text-foreground">{user.name}</h1>
-                <Badge variant={!user.is_suspended ? 'success' : 'destructive'}>
-                  {user.is_suspended ? 'suspended' : 'active'}
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-xl font-bold text-foreground tracking-tight">{user.name}</h1>
+                <Badge variant={!user.is_suspended ? 'success' : 'destructive'} className="capitalize text-xs py-0.5">
+                  {!user.is_suspended ? 'Active' : 'Suspended'}
                 </Badge>
-                <Badge variant={user.billing_mode === 'invoice' ? 'primary' : 'outline'}>
-                  Mode: {user.billing_mode}
+                <Badge variant={user.billing_mode === 'invoice' ? 'primary' : 'outline'} className="capitalize text-xs py-0.5">
+                  {user.billing_mode === 'invoice' ? 'Invoice Mode' : 'Prepaid Wallet'}
                 </Badge>
               </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {user.email} • Member since {formatDateTime(user.created_at)}
-              </p>
+              <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                <span className="font-mono text-foreground font-semibold bg-muted px-2 py-0.5 rounded-md">
+                  {user.email}
+                </span>
+                <span>•</span>
+                <span className="flex items-center gap-1">
+                  <Calendar className="h-3.5 w-3.5" /> Member since {formatDateTime(user.created_at)}
+                </span>
+              </div>
             </div>
           </div>
 
+          {/* Action buttons */}
           {canManage && (
-            <div className="flex items-center gap-2 border-t md:border-t-0 pt-4 md:pt-0">
+            <div className="flex items-center gap-2 flex-wrap border-t md:border-t-0 pt-4 md:pt-0 border-border shrink-0">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setConfirmBillingOpen(true)}
                 disabled={updateBillingMode.isPending}
-                className="text-xs"
+                className="text-xs font-semibold gap-1.5"
               >
+                <CreditCard className="h-3.5 w-3.5 text-primary" />
                 Switch to {user.billing_mode === 'wallet' ? 'Invoice' : 'Wallet'} Mode
               </Button>
 
@@ -117,19 +139,19 @@ export function UserDetailPage() {
                 size="sm"
                 onClick={() => setConfirmSuspendOpen(true)}
                 disabled={suspendUser.isPending || unsuspendUser.isPending}
-                className={`text-xs gap-1 ${
+                className={`text-xs font-semibold gap-1.5 ${
                   !user.is_suspended
-                    ? 'border-rose-500/30 text-rose-600 hover:bg-rose-500/10'
-                    : 'border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10'
+                    ? 'border-rose-500/30 text-rose-600 hover:bg-rose-500/8'
+                    : 'border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/8'
                 }`}
               >
                 {!user.is_suspended ? (
                   <>
-                    <Ban className="h-3.5 w-3.5" /> Suspend User
+                    <Ban className="h-3.5 w-3.5 text-rose-500" /> Suspend Account
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Unsuspend User
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Reinstate Account
                   </>
                 )}
               </Button>
@@ -137,67 +159,111 @@ export function UserDetailPage() {
           )}
         </div>
 
-        {/* Financial Overview Summary */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t text-xs">
-          <div className="rounded-xl border bg-muted/20 p-4 flex items-center justify-between">
-            <div>
-              <span className="text-muted-foreground block text-[11px]">Wallet Balance</span>
-              <span className="text-lg font-bold font-mono text-foreground">
+        {/* Financial Highlights */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-border">
+          {/* Wallet Balance Card */}
+          <div className="rounded-xl border border-border bg-muted/20 p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Wallet className="h-3.5 w-3.5 text-primary" /> Available Wallet Balance
+              </span>
+              <span className="text-xl font-bold font-mono text-foreground block">
                 {formatNaira(user.wallet?.available_balance_cents)}
               </span>
             </div>
             {user.wallet && (
               <Link to={`/admin/wallets/${user.wallet.uuid}`}>
-                <Button variant="ghost" size="sm" className="h-8 gap-1 text-primary">
-                  <Wallet className="h-4 w-4" /> Wallet Detail →
+                <Button variant="outline" size="sm" className="h-8 gap-1 text-xs text-primary font-semibold">
+                  Wallet <ChevronRight className="h-3.5 w-3.5" />
                 </Button>
               </Link>
             )}
           </div>
 
-          <div className="rounded-xl border bg-muted/20 p-4 flex items-center justify-between">
-            <div>
-              <span className="text-muted-foreground block text-[11px]">Invoice Credit Limit</span>
-              <span className="text-lg font-bold font-mono text-foreground">
-                {user.billing_mode === 'invoice' ? formatNaira(user.invoice_credit_limit_cents) : 'N/A (Wallet Mode)'}
+          {/* Credit Limit Card */}
+          <div className="rounded-xl border border-border bg-muted/20 p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5 text-primary" /> Invoice Credit Limit
+              </span>
+              <span className="text-xl font-bold font-mono text-foreground block">
+                {user.billing_mode === 'invoice' ? formatNaira(user.invoice_credit_limit_cents) : 'N/A (Prepaid)'}
               </span>
             </div>
             {canAdjustWallet && user.billing_mode === 'invoice' && (
-              <Button variant="ghost" size="sm" onClick={handleOpenCreditModal} className="h-8 gap-1">
-                <Edit3 className="h-3.5 w-3.5" /> Edit Limit
+              <Button variant="outline" size="sm" onClick={handleOpenCreditModal} className="h-8 gap-1.5 text-xs font-semibold">
+                <Edit3 className="h-3.5 w-3.5" /> Edit
               </Button>
             )}
           </div>
 
-          <div className="rounded-xl border bg-muted/20 p-4">
-            <span className="text-muted-foreground block text-[11px]">Activity Counts</span>
-            <span className="text-sm font-semibold text-foreground">
-              {user.campaigns_count ?? 0} Active Campaigns
-              {user.invoices_count !== undefined ? ` • ${user.invoices_count} Issued Invoices` : ''}
+          {/* Activity Counts */}
+          <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <Layers className="h-3.5 w-3.5 text-primary" /> Platform Activity
             </span>
+            <div className="flex items-center gap-4 text-xs">
+              <div>
+                <span className="font-mono font-bold text-base text-foreground block">{user.campaigns_count ?? 0}</span>
+                <span className="text-muted-foreground text-[10px]">Campaigns</span>
+              </div>
+              {user.invoices_count !== undefined && (
+                <>
+                  <div className="h-6 w-px bg-border" />
+                  <div>
+                    <span className="font-mono font-bold text-base text-foreground block">{user.invoices_count}</span>
+                    <span className="text-muted-foreground text-[10px]">Invoices</span>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Company / Compliance Details (invoice-mode advertisers) */}
+        {/* Company & Corporate Registration Details */}
         {(user.company_registration_number || user.company_address || user.tax_id) && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t text-xs">
-            <div>
-              <span className="text-muted-foreground block text-[11px]">Company Registration No.</span>
-              <span className="font-medium text-foreground">{user.company_registration_number ?? '—'}</span>
-            </div>
-            <div>
-              <span className="text-muted-foreground block text-[11px]">Tax ID</span>
-              <span className="font-medium text-foreground">{user.tax_id ?? '—'}</span>
-            </div>
-            <div>
-              <span className="text-muted-foreground block text-[11px]">Company Address</span>
-              <span className="font-medium text-foreground">{user.company_address ?? '—'}</span>
+          <div className="space-y-3 pt-4 border-t border-border">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <Building2 className="h-3.5 w-3.5 text-primary" /> Corporate & Compliance Credentials
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-xl border border-border bg-background p-3.5 space-y-1">
+                <span className="text-[11px] text-muted-foreground block font-medium">Company Reg No.</span>
+                <span className="font-mono text-xs font-semibold text-foreground block">{user.company_registration_number ?? '—'}</span>
+              </div>
+              <div className="rounded-xl border border-border bg-background p-3.5 space-y-1">
+                <span className="text-[11px] text-muted-foreground block font-medium">Tax ID</span>
+                <span className="font-mono text-xs font-semibold text-foreground block">{user.tax_id ?? '—'}</span>
+              </div>
+              <div className="rounded-xl border border-border bg-background p-3.5 space-y-1">
+                <span className="text-[11px] text-muted-foreground block font-medium">Address</span>
+                <span className="text-xs font-semibold text-foreground block truncate">{user.company_address ?? '—'}</span>
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* Edit Credit Limit Modal */}
+      {/* ── System Metadata Card ── */}
+      <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-4">
+        <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+          <Receipt className="h-4 w-4 text-primary" /> Account Metadata
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[
+            { label: 'User UUID', value: user.uuid },
+            { label: 'Wallet Identifier', value: user.wallet?.uuid || 'None' },
+            { label: 'Account Created', value: formatDateTime(user.created_at) },
+          ].map(({ label, value }) => (
+            <div key={label} className="rounded-xl border border-border bg-background p-3.5 space-y-1">
+              <span className="text-[11px] text-muted-foreground block font-medium">{label}</span>
+              <span className="font-mono text-xs font-semibold text-foreground block truncate">{value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Edit Credit Limit Modal ── */}
       <Modal
         isOpen={isCreditModalOpen}
         onClose={() => setIsCreditModalOpen(false)}
@@ -205,10 +271,10 @@ export function UserDetailPage() {
         description="Sensitive Action: Changing an invoice credit limit adjusts backend ledger balances on save."
       >
         <form onSubmit={handleSaveCreditLimit} className="space-y-4 pt-2">
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 flex items-start gap-3 text-xs text-amber-700 dark:text-amber-300">
-            <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/8 p-3 flex items-start gap-3 text-xs text-amber-700 dark:text-amber-400">
+            <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5 text-amber-500" />
             <div>
-              <strong className="block">Ledger Impact Notice</strong>
+              <strong className="block font-semibold">Ledger Impact Notice</strong>
               Updating the credit limit for {user.name} directly overwrites their available balance to match — this
               applies even though the user is billing-mode "{user.billing_mode}".
             </div>
@@ -225,28 +291,28 @@ export function UserDetailPage() {
               value={newCreditLimitMajor}
               onChange={(e) => setNewCreditLimitMajor(Number(e.target.value))}
               required
-              className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm font-mono font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
             />
           </div>
 
           {confirmStep && (
-            <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs text-primary font-semibold">
+            <div className="rounded-xl border border-primary/30 bg-primary/8 p-3 text-xs text-primary font-semibold">
               ⚠️ Click "Confirm Ledger Adjustment" below to execute this change.
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2 border-t">
-            <Button type="button" variant="outline" onClick={() => setIsCreditModalOpen(false)}>
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <Button type="button" variant="outline" size="sm" onClick={() => setIsCreditModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant={confirmStep ? 'destructive' : 'default'} disabled={updateCreditLimit.isPending}>
+            <Button type="submit" variant={confirmStep ? 'destructive' : 'default'} size="sm" disabled={updateCreditLimit.isPending} className="font-semibold">
               {updateCreditLimit.isPending ? 'Saving...' : confirmStep ? 'Confirm Ledger Adjustment' : 'Save Credit Limit'}
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Confirmation Modal for Suspension */}
+      {/* ── Confirmation Modal for Suspension ── */}
       <ConfirmModal
         isOpen={confirmSuspendOpen}
         onClose={() => setConfirmSuspendOpen(false)}
@@ -261,7 +327,7 @@ export function UserDetailPage() {
         confirmText={!user.is_suspended ? 'Confirm Suspension' : 'Confirm Unsuspension'}
       />
 
-      {/* Confirmation Modal for Billing Mode */}
+      {/* ── Confirmation Modal for Billing Mode ── */}
       <ConfirmModal
         isOpen={confirmBillingOpen}
         onClose={() => setConfirmBillingOpen(false)}

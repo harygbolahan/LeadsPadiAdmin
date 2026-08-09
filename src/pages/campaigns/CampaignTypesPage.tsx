@@ -1,483 +1,233 @@
-import React, { useState } from 'react';
-import { Layers, Plus, Edit2, Power } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Layers,
+  Plus,
+  Edit2,
+  Power,
+  CheckCircle,
+  XCircle,
+  Zap,
+  ClipboardList,
+  ToggleRight,
+} from 'lucide-react';
 import {
   useCampaignTypes,
-  useCreateCampaignType,
-  useUpdateCampaignType,
   useDisableCampaignType,
-  type CampaignTypePayload,
 } from '@/hooks/api/useCampaigns';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
-import { Modal } from '@/components/ui/Modal';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
-import { formatNaira, centsToMajor, majorToCents } from '@/lib/formatters';
-import { ApiError } from '@/lib/apiClient';
-import type { CampaignType } from '@/types/admin';
-
-const DEFAULT_SCHEMA_JSON = '{\n  "type": "object",\n  "required": [],\n  "properties": {\n    "handle": { "type": "string" }\n  }\n}';
+import { formatNaira } from '@/lib/formatters';
 
 export function CampaignTypesPage() {
+  const navigate = useNavigate();
   const { data: campaignTypes = [], isLoading } = useCampaignTypes();
-  const createCampaignType = useCreateCampaignType();
-  const updateCampaignType = useUpdateCampaignType();
   const disableCampaignType = useDisableCampaignType();
   const canManage = useAdminPermission('settings.manage');
 
-  // Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingType, setEditingType] = useState<CampaignType | null>(null);
-
-  // Form Fields
-  const [slug, setSlug] = useState('');
-  const [platform, setPlatform] = useState('');
-  const [action, setAction] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [description, setDescription] = useState('');
-  const [icon, setIcon] = useState('Sparkles');
-  const [unitLabel, setUnitLabel] = useState('Unit');
-  const [defaultPriceMajor, setDefaultPriceMajor] = useState(250);
-  const [pricePer1000Major, setPricePer1000Major] = useState<number | ''>('');
-  const [minPriceMajor, setMinPriceMajor] = useState(150);
-  const [maxPriceMajor, setMaxPriceMajor] = useState(1000);
-  const [schemaJson, setSchemaJson] = useState(DEFAULT_SCHEMA_JSON);
-  const [requiresAsset, setRequiresAsset] = useState(true);
-  const [fulfillmentMode, setFulfillmentMode] = useState<'manual_review' | 'auto'>('manual_review');
-  const [sortOrder, setSortOrder] = useState(1);
-  const [errorMsg, setErrorMsg] = useState('');
-
-  const openCreateModal = () => {
-    setEditingType(null);
-    setSlug('');
-    setPlatform('X (Twitter)');
-    setAction('Follow Account');
-    setDisplayName('');
-    setDescription('');
-    setIcon('Twitter');
-    setUnitLabel('Follower');
-    setDefaultPriceMajor(250);
-    setPricePer1000Major('');
-    setMinPriceMajor(150);
-    setMaxPriceMajor(1000);
-    setSchemaJson(DEFAULT_SCHEMA_JSON);
-    setRequiresAsset(true);
-    setFulfillmentMode('manual_review');
-    setSortOrder(campaignTypes.length + 1);
-    setErrorMsg('');
-    setIsModalOpen(true);
-  };
-
-  const openEditModal = (t: CampaignType) => {
-    setEditingType(t);
-    setSlug(t.slug);
-    setPlatform(t.platform);
-    setAction(t.action);
-    setDisplayName(t.display_name);
-    setDescription(t.description ?? '');
-    setIcon(t.icon ?? '');
-    setUnitLabel(t.unit_label);
-    setDefaultPriceMajor(centsToMajor(t.default_unit_price_cents));
-    setPricePer1000Major(t.price_per_1000_cents != null ? centsToMajor(t.price_per_1000_cents) : '');
-    setMinPriceMajor(centsToMajor(t.min_unit_price_cents));
-    setMaxPriceMajor(centsToMajor(t.max_unit_price_cents));
-    setSchemaJson(t.required_fields_schema ? JSON.stringify(t.required_fields_schema, null, 2) : DEFAULT_SCHEMA_JSON);
-    setRequiresAsset(t.requires_asset);
-    setFulfillmentMode(t.fulfillment_mode);
-    setSortOrder(t.sort_order);
-    setErrorMsg('');
-    setIsModalOpen(true);
-  };
-
-  const handleFormSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg('');
-
-    // Client-side validations
-    if (!editingType && !/^[a-z0-9-]+$/.test(slug)) {
-      setErrorMsg('Slug must contain only lower-case alpha-dash characters (e.g. x-follows).');
-      return;
-    }
-    if (maxPriceMajor < minPriceMajor) {
-      setErrorMsg('Maximum unit price must be greater than or equal to minimum unit price.');
-      return;
-    }
-    let schema;
-    try {
-      schema = JSON.parse(schemaJson);
-    } catch {
-      setErrorMsg('Invalid JSON structure in required_fields_schema editor.');
-      return;
-    }
-    // The admin API's schema validator only accepts string/integer/number/boolean/url
-    // property types — "array" (used by some real seeded types like poll_vote) 500s
-    // unconditionally server-side rather than returning a clean 422. Block it here.
-    const propertyTypes: string[] = Object.values(schema?.properties ?? {}).map((p) => (p as { type?: string })?.type ?? '');
-    if (propertyTypes.includes('array')) {
-      setErrorMsg('"array" is not a supported field type for admin-managed schemas — the API 500s on it. Use string/integer/number/boolean/url instead.');
-      return;
-    }
-
-    const payload: CampaignTypePayload = {
-      slug,
-      platform,
-      action,
-      display_name: displayName,
-      description: description || null,
-      icon: icon || null,
-      unit_label: unitLabel,
-      default_unit_price_cents: majorToCents(defaultPriceMajor),
-      price_per_1000_cents: pricePer1000Major === '' ? null : majorToCents(pricePer1000Major),
-      min_unit_price_cents: majorToCents(minPriceMajor),
-      max_unit_price_cents: majorToCents(maxPriceMajor),
-      required_fields_schema: schema,
-      requires_asset: requiresAsset,
-      fulfillment_mode: fulfillmentMode,
-      sort_order: Number(sortOrder),
-    };
-
-    try {
-      if (editingType) {
-        // slug/platform/action are not updatable via PATCH
-        const { slug: _slug, platform: _platform, action: _action, ...updatable } = payload;
-        void _slug; void _platform; void _action;
-        await updateCampaignType.mutateAsync({ id: editingType.id, payload: updatable });
-      } else {
-        await createCampaignType.mutateAsync(payload);
-      }
-      setIsModalOpen(false);
-    } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
-    }
-  };
+  const enabledCount   = campaignTypes.filter((t) => t.is_enabled).length;
+  const autoCount      = campaignTypes.filter((t) => t.fulfillment_mode === 'auto').length;
+  const platformsCount = new Set(campaignTypes.map((t) => t.platform)).size;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+      {/* ── Page Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Layers className="h-6 w-6 text-primary" />
-            Campaign Types Registry
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Configure action types, platform pricing limits, unit labels, and JSON schemas.
-          </p>
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
+            <Layers className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Campaign Types</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Configure platforms, pricing, unit labels, and field schemas for each campaign type.
+            </p>
+          </div>
         </div>
         {canManage && (
-          <Button onClick={openCreateModal} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Create Campaign Type
+          <Button onClick={() => navigate('/admin/campaign-types/new')} className="gap-2 shrink-0">
+            <Plus className="h-4 w-4" /> Create Campaign Type
           </Button>
         )}
       </div>
 
-      {/* Table */}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Display Name & Slug</TableHead>
-            <TableHead>Platform / Action</TableHead>
-            <TableHead>Unit Label</TableHead>
-            <TableHead>Pricing Limits (Default / Min / Max)</TableHead>
-            <TableHead>Assets Required</TableHead>
-            <TableHead>Fulfillment</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {isLoading ? (
-            <TableRow>
-              <TableCell colSpan={8} className="text-center py-8 text-muted-foreground text-xs">
-                Loading campaign types...
-              </TableCell>
+      {/* ── Summary Cards ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: 'Total Types',  value: campaignTypes.length, sub: 'In registry',      icon: Layers,      color: 'bg-muted text-muted-foreground' },
+          { label: 'Enabled',      value: enabledCount,          sub: `${campaignTypes.length - enabledCount} disabled`, icon: ToggleRight, color: 'bg-emerald-500/10 text-emerald-600' },
+          { label: 'Auto-Fulfill', value: autoCount,             sub: `${campaignTypes.length - autoCount} manual`,      icon: Zap,         color: 'bg-primary/10 text-primary' },
+          { label: 'Platforms',    value: platformsCount,        sub: 'Unique networks',  icon: Layers,      color: 'bg-sky-500/10 text-sky-600' },
+        ].map(({ label, value, sub, icon: Icon, color }) => (
+          <div key={label} className="rounded-2xl bg-card border border-border shadow-card p-5 flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+              <p className="text-2xl font-extrabold text-foreground mt-1">{value}</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">{sub}</p>
+            </div>
+            <span className={`flex h-10 w-10 items-center justify-center rounded-xl shrink-0 ${color}`}>
+              <Icon className="h-5 w-5" />
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {/* ── Types Table ── */}
+      <div className="rounded-2xl bg-card border border-border shadow-card overflow-hidden">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/30 hover:bg-muted/30">
+              {['Type & Slug', 'Platform / Action', 'Unit', 'Pricing', 'Asset', 'Fulfillment', 'Status'].map((col, i) => (
+                <TableHead
+                  key={col}
+                  className={`font-semibold text-[11px] uppercase tracking-wider text-muted-foreground ${i === 0 ? 'pl-5' : ''}`}
+                >
+                  {col}
+                </TableHead>
+              ))}
+              {canManage && (
+                <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground text-right pr-5">
+                  Actions
+                </TableHead>
+              )}
             </TableRow>
-          ) : (
-            campaignTypes.map((t) => (
-              <TableRow key={t.id} className={!t.is_enabled ? 'opacity-60 bg-muted/20' : ''}>
-                <TableCell className="font-semibold text-foreground">
-                  {t.display_name}
-                  <code className="text-[11px] font-mono text-muted-foreground block">{t.slug}</code>
-                </TableCell>
-                <TableCell className="text-xs">
-                  <span className="font-medium text-foreground">{t.platform}</span>
-                  <span className="text-muted-foreground block text-[11px]">{t.action}</span>
-                </TableCell>
-                <TableCell className="text-xs font-medium">{t.unit_label}</TableCell>
-                <TableCell className="text-xs font-mono">
-                  <div className="text-foreground">
-                    Rate: <strong>{formatNaira(t.price_per_1000_cents ?? t.default_unit_price_cents * 1000)}</strong> / 1000
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={8} className="text-center py-16">
+                  <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                    <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                    <span className="text-xs">Loading campaign types…</span>
                   </div>
-                  <div>Default: <strong className="text-foreground">{formatNaira(t.default_unit_price_cents)}</strong></div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Min: {formatNaira(t.min_unit_price_cents)} • Max: {formatNaira(t.max_unit_price_cents)}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={t.requires_asset ? 'primary' : 'outline'}>
-                    {t.requires_asset ? 'Yes' : 'No'}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={t.fulfillment_mode === 'auto' ? 'success' : 'outline'}>
-                    {t.fulfillment_mode === 'auto' ? 'Auto-Fulfill' : 'Manual Review'}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={t.is_enabled ? 'success' : 'destructive'}>
-                    {t.is_enabled ? 'Enabled' : 'Disabled (permanent — no re-enable endpoint)'}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-right">
-                  {canManage && (
-                    <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="sm" onClick={() => openEditModal(t)} className="h-8">
-                        <Edit2 className="h-3.5 w-3.5" />
-                      </Button>
-                      {t.is_enabled && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={disableCampaignType.isPending}
-                          onClick={() => disableCampaignType.mutate(t.id)}
-                          className="h-8 text-amber-600 hover:bg-amber-500/10"
-                          title="Disable — there is no API endpoint to re-enable a campaign type"
-                        >
-                          <Power className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                    </div>
-                  )}
                 </TableCell>
               </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
+            ) : campaignTypes.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8} className="text-center py-16">
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted">
+                      <Layers className="h-7 w-7 text-muted-foreground" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-foreground text-sm">No campaign types yet</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Create the first type to start accepting campaigns.</p>
+                    </div>
+                    {canManage && (
+                      <Button size="sm" onClick={() => navigate('/admin/campaign-types/new')} className="gap-1.5 mt-1">
+                        <Plus className="h-3.5 w-3.5" /> Create Campaign Type
+                      </Button>
+                    )}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : (
+              campaignTypes.map((t) => (
+                <TableRow
+                  key={t.id}
+                  onClick={() => canManage && navigate(`/admin/campaign-types/${t.id}/edit`)}
+                  className={`border-b border-border/60 last:border-0 transition-colors ${
+                    !t.is_enabled ? 'opacity-55 bg-muted/10' : canManage ? 'hover:bg-muted/20 cursor-pointer' : ''
+                  }`}
+                >
+                  {/* Name + Slug */}
+                  <TableCell className="pl-5 py-4">
+                    <span className="font-semibold text-sm text-foreground block">{t.display_name}</span>
+                    <code className="text-[11px] font-mono text-muted-foreground">{t.slug}</code>
+                    {t.description && (
+                      <p className="text-[11px] text-muted-foreground mt-0.5 max-w-[200px] truncate">{t.description}</p>
+                    )}
+                  </TableCell>
 
-      {/* Create/Edit Modal */}
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title={editingType ? `Edit Campaign Type: ${editingType.display_name}` : 'Create New Campaign Type'}
-        description="Define pricing limits (cents), required fields schema, and platform action details."
-        maxWidth="lg"
-      >
-        <form onSubmit={handleFormSubmit} className="space-y-4 pt-2">
-          {errorMsg && (
-            <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600">
-              {errorMsg}
-            </div>
-          )}
+                  {/* Platform / Action */}
+                  <TableCell className="py-4">
+                    <span className="font-semibold text-xs text-foreground block">{t.platform}</span>
+                    <span className="text-[11px] text-muted-foreground">{t.action}</span>
+                  </TableCell>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
-                Slug {editingType ? '(Immutable)' : '(Alpha-dash)'}
-              </label>
-              <input
-                type="text"
-                disabled={!!editingType}
-                value={slug}
-                onChange={(e) => setSlug(e.target.value)}
-                placeholder="e.g. x-follows"
-                required
-                className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">Display Name</label>
-              <input
-                type="text"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="e.g. X (Twitter) Follows"
-                required
-                className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-          </div>
+                  {/* Unit Label */}
+                  <TableCell className="py-4">
+                    <span className="inline-flex items-center rounded-lg border border-border bg-muted/40 px-2.5 py-1 text-xs font-semibold text-foreground">
+                      {t.unit_label}
+                    </span>
+                  </TableCell>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
-                Platform {editingType ? '(Immutable)' : ''}
-              </label>
-              <input
-                type="text"
-                disabled={!!editingType}
-                value={platform}
-                onChange={(e) => setPlatform(e.target.value)}
-                placeholder="e.g. X (Twitter)"
-                required
-                className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">
-                Action {editingType ? '(Immutable)' : ''}
-              </label>
-              <input
-                type="text"
-                disabled={!!editingType}
-                value={action}
-                onChange={(e) => setAction(e.target.value)}
-                placeholder="e.g. Follow Account"
-                required
-                className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
-              />
-            </div>
-          </div>
+                  {/* Pricing */}
+                  <TableCell className="py-4">
+                    {t.price_per_1000_cents && (
+                      <p className="text-xs font-bold text-foreground font-mono">
+                        {formatNaira(t.price_per_1000_cents)}{' '}
+                        <span className="text-[10px] font-sans font-normal text-muted-foreground">/ 1k</span>
+                      </p>
+                    )}
+                    <p className="text-[11px] font-mono text-muted-foreground">
+                      Default: <strong className="text-foreground">{formatNaira(t.default_unit_price_cents)}</strong>
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {formatNaira(t.min_unit_price_cents)} – {formatNaira(t.max_unit_price_cents)}
+                    </p>
+                  </TableCell>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">Unit Label</label>
-              <input
-                type="text"
-                value={unitLabel}
-                onChange={(e) => setUnitLabel(e.target.value)}
-                placeholder="e.g. Follower"
-                required
-                className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">Sort Order</label>
-              <input
-                type="number"
-                value={sortOrder}
-                onChange={(e) => setSortOrder(Number(e.target.value))}
-                className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-          </div>
+                  {/* Asset */}
+                  <TableCell className="py-4">
+                    {t.requires_asset ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle className="h-3.5 w-3.5" /> Required
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+                        <XCircle className="h-3.5 w-3.5" /> None
+                      </span>
+                    )}
+                  </TableCell>
 
-          {/* Pricing in Naira */}
-          <div className="rounded-xl border bg-muted/30 p-3 space-y-3">
-            <span className="text-xs font-bold text-foreground block">
-              Pricing Configuration (Naira Major Units → Stored in Integer Cents)
-            </span>
-            <div>
-              <label className="block text-[11px] text-muted-foreground mb-1">Price per 1000 (₦) — headline catalog rate</label>
-              <input
-                type="number"
-                step="1"
-                value={pricePer1000Major}
-                onChange={(e) => {
-                  const val = e.target.value === '' ? '' : Number(e.target.value);
-                  setPricePer1000Major(val);
-                  if (val !== '') setDefaultPriceMajor(val / 1000);
-                }}
-                placeholder="e.g. 1000"
-                className="w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-mono font-semibold"
-              />
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Display-only catalog rate — auto-fills Default Unit Price below (still editable independently; budget math always uses Default/Min/Max).
-              </p>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <label className="block text-[11px] text-muted-foreground mb-1">Default Unit Price (₦)</label>
-                <input
-                  type="number"
-                  step="1"
-                  value={defaultPriceMajor}
-                  onChange={(e) => setDefaultPriceMajor(Number(e.target.value))}
-                  className="w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-mono font-semibold"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] text-muted-foreground mb-1">Min Unit Price (₦)</label>
-                <input
-                  type="number"
-                  step="1"
-                  value={minPriceMajor}
-                  onChange={(e) => setMinPriceMajor(Number(e.target.value))}
-                  className="w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-mono font-semibold"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] text-muted-foreground mb-1">Max Unit Price (₦)</label>
-                <input
-                  type="number"
-                  step="1"
-                  value={maxPriceMajor}
-                  onChange={(e) => setMaxPriceMajor(Number(e.target.value))}
-                  className="w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-mono font-semibold"
-                />
-              </div>
-            </div>
-          </div>
+                  {/* Fulfillment */}
+                  <TableCell className="py-4">
+                    <Badge variant={t.fulfillment_mode === 'auto' ? 'success' : 'outline'} className="text-[11px] gap-1">
+                      {t.fulfillment_mode === 'auto'
+                        ? <><Zap className="h-3 w-3" /> Auto</>
+                        : <><ClipboardList className="h-3 w-3" /> Manual</>}
+                    </Badge>
+                  </TableCell>
 
-          {/* JSON Schema Editor */}
-          <div>
-            <label className="block text-xs font-semibold text-foreground mb-1">
-              Required Fields JSON Schema
-            </label>
-            <textarea
-              rows={6}
-              value={schemaJson}
-              onChange={(e) => setSchemaJson(e.target.value)}
-              className="w-full rounded-lg border bg-background p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-            <p className="text-[11px] text-muted-foreground mt-1">
-              Supported property types: string, integer, number, boolean, url. "array" is not supported and will fail.
-            </p>
-          </div>
+                  {/* Status */}
+                  <TableCell className="py-4">
+                    <Badge variant={t.is_enabled ? 'success' : 'destructive'} className="text-[11px]">
+                      {t.is_enabled ? 'Enabled' : 'Disabled'}
+                    </Badge>
+                  </TableCell>
 
-          {/* Asset toggle */}
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="requiresAsset"
-              checked={requiresAsset}
-              onChange={(e) => setRequiresAsset(e.target.checked)}
-              className="rounded border"
-            />
-            <label htmlFor="requiresAsset" className="text-xs font-semibold text-foreground">
-              Requires Asset Upload on Submission
-            </label>
-          </div>
-
-          {/* Fulfillment mode */}
-          <div className="rounded-xl border bg-muted/30 p-3 space-y-2">
-            <span className="text-xs font-bold text-foreground block">Fulfillment Mode</span>
-            <div className="flex gap-4">
-              <label className="flex items-center gap-1.5 text-xs">
-                <input
-                  type="radio"
-                  name="fulfillmentMode"
-                  checked={fulfillmentMode === 'manual_review'}
-                  onChange={() => setFulfillmentMode('manual_review')}
-                />
-                Manual Review
-              </label>
-              <label className="flex items-center gap-1.5 text-xs">
-                <input
-                  type="radio"
-                  name="fulfillmentMode"
-                  checked={fulfillmentMode === 'auto'}
-                  onChange={() => setFulfillmentMode('auto')}
-                />
-                Auto-Fulfill
-              </label>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              Auto-Fulfill instantly reserves budget and pushes to the integration on submit — subject to the global "Require Campaign Review" kill switch in Platform Settings (when that's on, every type goes to manual review regardless of this setting).
-            </p>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t">
-            <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={createCampaignType.isPending || updateCampaignType.isPending}>
-              {editingType ? 'Save Campaign Type' : 'Create Campaign Type'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+                  {/* Actions */}
+                  {canManage && (
+                    <TableCell className="text-right pr-5 py-4" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => navigate(`/admin/campaign-types/${t.id}/edit`)}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                          title="Edit"
+                        >
+                          <Edit2 className="h-3.5 w-3.5" />
+                        </button>
+                        {t.is_enabled && (
+                          <button
+                            disabled={disableCampaignType.isPending}
+                            onClick={(e) => { e.stopPropagation(); disableCampaignType.mutate(t.id); }}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-amber-600 hover:bg-amber-500/10 transition-colors disabled:opacity-50"
+                            title="Disable (permanent — no re-enable endpoint)"
+                          >
+                            <Power className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { CampaignListPage } from '@/pages/campaigns/CampaignListPage';
 import { CampaignDetailPage } from '@/pages/campaigns/CampaignDetailPage';
 import { SyncFailedPage } from '@/pages/campaigns/SyncFailedPage';
 import { CampaignTypesPage } from '@/pages/campaigns/CampaignTypesPage';
+import { CampaignTypeFormPage } from '@/pages/campaigns/CampaignTypeFormPage';
 import { UserListPage } from '@/pages/users/UserListPage';
 import { UserDetailPage } from '@/pages/users/UserDetailPage';
 import { WalletDetailPage } from '@/pages/wallets/WalletDetailPage';
@@ -67,6 +68,8 @@ export function App() {
             <Route path="/admin/campaigns/:uuid" element={<CampaignDetailPage />} />
             <Route path="/admin/campaigns/sync-failed" element={<SyncFailedPage />} />
             <Route path="/admin/campaign-types" element={<CampaignTypesPage />} />
+            <Route path="/admin/campaign-types/new" element={<CampaignTypeFormPage />} />
+            <Route path="/admin/campaign-types/:id/edit" element={<CampaignTypeFormPage />} />
 
             {/* Advertisers & Wallets */}
             <Route path="/admin/users" element={<UserListPage />} />

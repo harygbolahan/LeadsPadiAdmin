@@ -13,6 +13,7 @@ import {
   Filter,
   ArrowRight,
   Zap,
+  ChevronRight,
 } from 'lucide-react';
 import { useCampaignsList } from '@/hooks/api/useCampaigns';
 import { useDashboardQueues } from '@/hooks/api/useDashboard';
@@ -28,12 +29,9 @@ export function CampaignListPage() {
   const canApprove = useAdminPermission('campaigns.approve');
   const { data: queuesData } = useDashboardQueues();
 
-  // Filters & Sorting state
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc'); // Default oldest first
-
-  // Pagination
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState(1);
   const perPage = 10;
 
@@ -49,7 +47,6 @@ export function CampaignListPage() {
   const totalPages = data?.meta?.last_page ?? 1;
   const totalItems = data?.meta?.total ?? campaigns.length;
 
-  // Modern Search Filter across current page results
   const visibleCampaigns = useMemo(() => {
     if (!search.trim()) return campaigns;
     const q = search.toLowerCase();
@@ -61,13 +58,15 @@ export function CampaignListPage() {
     );
   }, [campaigns, search]);
 
-  // Aggregate budget on visible items for summary
-  const visibleTotalBudget = useMemo(() => {
-    return visibleCampaigns.reduce((acc, c) => acc + (c.budget_cents || 0), 0);
-  }, [visibleCampaigns]);
+  const visibleTotalBudget = useMemo(
+    () => visibleCampaigns.reduce((acc, c) => acc + (c.budget_cents || 0), 0),
+    [visibleCampaigns]
+  );
 
-  const pendingCount = queuesData?.pending_campaigns?.count ?? campaigns.filter(c => c.status === 'pending_review').length;
-  const syncFailedCount = queuesData?.sync_failed_campaigns?.count ?? campaigns.filter(c => c.status === 'sync_failed').length;
+  const pendingCount =
+    queuesData?.pending_campaigns?.count ?? campaigns.filter((c) => c.status === 'pending_review').length;
+  const syncFailedCount =
+    queuesData?.sync_failed_campaigns?.count ?? campaigns.filter((c) => c.status === 'sync_failed').length;
 
   const getStatusBadgeVariant = (status: CampaignStatus) => {
     switch (status) {
@@ -80,9 +79,6 @@ export function CampaignListPage() {
       case 'sync_failed':
       case 'rejected':
         return 'destructive';
-      case 'cancelled':
-      case 'paused':
-      case 'completed':
       default:
         return 'outline';
     }
@@ -100,13 +96,12 @@ export function CampaignListPage() {
       case 'rejected':
         return 'bg-rose-500';
       default:
-        return 'bg-slate-400 dark:bg-slate-500';
+        return 'bg-slate-400';
     }
   };
 
-  // Status Filter Quick Tabs Definitions
   const filterTabs = [
-    { key: 'all', label: 'All Campaigns', count: totalItems },
+    { key: 'all', label: 'All', count: totalItems },
     { key: 'pending_review', label: 'Pending Review', count: pendingCount, highlight: true },
     { key: 'active', label: 'Active' },
     { key: 'approved', label: 'Approved' },
@@ -118,131 +113,133 @@ export function CampaignListPage() {
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
+      {/* ── Page Header ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-primary/10 text-primary">
-              <Megaphone className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                Campaign Moderation Queue
-              </h1>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Review, audit, approve, or reject advertiser campaigns and creative assets.
-              </p>
-            </div>
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
+            <Megaphone className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Campaign Queue</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Review, approve, or reject advertiser campaigns and creative assets.
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Link to="/admin/campaigns/sync-failed">
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-2 border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors shadow-2xs"
-            >
-              <ShieldAlert className="h-4 w-4" />
-              <span>Sync-Failed Queue</span>
-              {syncFailedCount > 0 && (
-                <span className="ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white">
-                  {syncFailedCount}
-                </span>
-              )}
-            </Button>
-          </Link>
-        </div>
+        <Link to="/admin/campaigns/sync-failed">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2 border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/8 h-9"
+          >
+            <ShieldAlert className="h-4 w-4" />
+            Sync-Failed Queue
+            {syncFailedCount > 0 && (
+              <span className="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white">
+                {syncFailedCount}
+              </span>
+            )}
+          </Button>
+        </Link>
       </div>
 
-      {/* Operational Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* ── Summary Stat Cards ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Campaigns */}
-        <div className="rounded-2xl border bg-card p-4 shadow-2xs flex items-center justify-between">
-          <div className="space-y-1">
-            <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Total Campaigns</span>
-            <div className="text-2xl font-bold text-foreground font-mono">{totalItems}</div>
-            <p className="text-[11px] text-muted-foreground">In system database</p>
+        <div className="rounded-2xl bg-card border border-border shadow-card p-5 flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Total Campaigns</p>
+            <p className="text-2xl font-extrabold text-foreground mt-1">{totalItems}</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">In system</p>
           </div>
-          <div className="p-3 rounded-xl bg-muted text-muted-foreground">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
             <Layers className="h-5 w-5" />
-          </div>
+          </span>
         </div>
 
-        {/* Pending Moderation */}
-        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 shadow-2xs flex items-center justify-between">
-          <div className="space-y-1">
-            <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400 uppercase tracking-wider">Pending Review</span>
-            <div className="text-2xl font-bold text-amber-700 dark:text-amber-400 font-mono flex items-center gap-1.5">
-              {pendingCount}
-              {pendingCount > 0 && <span className="h-2 w-2 rounded-full bg-amber-500 animate-ping" />}
+        {/* Pending Review */}
+        <div className="rounded-2xl bg-card border border-amber-500/25 shadow-card p-5 flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+              Pending Review
+            </p>
+            <div className="flex items-center gap-2 mt-1">
+              <p className="text-2xl font-extrabold text-amber-700 dark:text-amber-400">{pendingCount}</p>
+              {pendingCount > 0 && (
+                <span className="h-2 w-2 rounded-full bg-amber-500 animate-ping shrink-0" />
+              )}
             </div>
-            <p className="text-[11px] text-amber-700/80 dark:text-amber-400/80">Requires admin action</p>
+            <p className="text-[11px] text-amber-600/80 dark:text-amber-400/80 mt-0.5">Requires action</p>
           </div>
-          <div className="p-3 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-400">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
             <Clock className="h-5 w-5" />
-          </div>
+          </span>
         </div>
 
-        {/* Queued Budget */}
-        <div className="rounded-2xl border bg-card p-4 shadow-2xs flex items-center justify-between">
-          <div className="space-y-1">
-            <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Page Total Budget</span>
-            <div className="text-2xl font-bold text-foreground font-mono">{formatNaira(visibleTotalBudget)}</div>
-            <p className="text-[11px] text-muted-foreground">Across {visibleCampaigns.length} campaigns</p>
+        {/* Page Budget */}
+        <div className="rounded-2xl bg-card border border-border shadow-card p-5 flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Page Budget</p>
+            <p className="text-2xl font-extrabold text-foreground font-mono mt-1">
+              {formatNaira(visibleTotalBudget)}
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">{visibleCampaigns.length} campaigns</p>
           </div>
-          <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
             <DollarSign className="h-5 w-5" />
-          </div>
+          </span>
         </div>
 
-        {/* Sync Status Warning */}
-        <div className="rounded-2xl border border-rose-500/20 bg-rose-500/5 p-4 shadow-2xs flex items-center justify-between">
-          <div className="space-y-1">
-            <span className="text-[11px] font-medium text-rose-700 dark:text-rose-400 uppercase tracking-wider">Sync Failures</span>
-            <div className="text-2xl font-bold text-rose-700 dark:text-rose-400 font-mono">{syncFailedCount}</div>
-            <Link to="/admin/campaigns/sync-failed" className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1">
-              View Sync Queue <ArrowRight className="h-3 w-3" />
+        {/* Sync Failures */}
+        <div className="rounded-2xl bg-card border border-rose-500/25 shadow-card p-5 flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+              Sync Failures
+            </p>
+            <p className="text-2xl font-extrabold text-rose-700 dark:text-rose-400 mt-1">{syncFailedCount}</p>
+            <Link
+              to="/admin/campaigns/sync-failed"
+              className="text-[11px] font-semibold text-rose-600 hover:underline inline-flex items-center gap-0.5 mt-0.5"
+            >
+              View queue <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
-          <div className="p-3 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-400">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
             <ShieldAlert className="h-5 w-5" />
-          </div>
+          </span>
         </div>
       </div>
 
-      {/* Filter & Controls Panel */}
-      <div className="rounded-2xl border bg-card p-4 shadow-2xs space-y-4">
-        {/* Status Filter Quick Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none border-b pb-3">
-          <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1 mr-2 shrink-0">
-            <Filter className="h-3.5 w-3.5" /> Filter:
+      {/* ── Filter & Controls Panel ── */}
+      <div className="rounded-2xl bg-card border border-border shadow-card overflow-hidden">
+        {/* Status filter tabs */}
+        <div className="flex items-center gap-1 overflow-x-auto px-4 pt-4 pb-3 border-b border-border">
+          <span className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground mr-2 shrink-0">
+            <Filter className="h-3.5 w-3.5" /> Status:
           </span>
           {filterTabs.map((tab) => {
             const isActive = statusFilter === tab.key;
             return (
               <button
                 key={tab.key}
-                onClick={() => {
-                  setStatusFilter(tab.key);
-                  setPage(1);
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all shrink-0 flex items-center gap-1.5 ${
+                onClick={() => { setStatusFilter(tab.key); setPage(1); }}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shrink-0 ${
                   isActive
-                    ? 'bg-primary text-primary-foreground shadow-2xs font-semibold'
-                    : 'bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground'
+                    ? 'bg-primary text-primary-foreground shadow-sm font-semibold'
+                    : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
-                <span>{tab.label}</span>
+                {tab.label}
                 {typeof tab.count === 'number' && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                    className={`px-1.5 rounded-full text-[10px] font-bold ${
                       isActive
-                        ? 'bg-primary-foreground/20 text-primary-foreground'
+                        ? 'bg-white/20 text-white'
                         : tab.alert && tab.count > 0
-                        ? 'bg-rose-500 text-white font-bold'
+                        ? 'bg-rose-500 text-white'
                         : tab.highlight && tab.count > 0
-                        ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold'
+                        ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
                         : 'bg-muted-foreground/15 text-muted-foreground'
                     }`}
                   >
@@ -254,75 +251,88 @@ export function CampaignListPage() {
           })}
         </div>
 
-        {/* Search Bar and Sorting Controls */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+        {/* Search + sort row */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3">
           <div className="relative w-full sm:w-80">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search campaigns or platforms..."
-              className="w-full rounded-xl border bg-background pl-9 pr-8 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary shadow-2xs"
+              placeholder="Search campaigns, platforms…"
+              className="w-full h-9 rounded-xl border border-border bg-background pl-9 pr-8 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
             />
             {search && (
               <button
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground p-0.5 rounded-full"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center justify-between w-full sm:w-auto gap-3 text-xs text-muted-foreground">
+          <div className="flex items-center gap-3 text-xs text-muted-foreground w-full sm:w-auto justify-between sm:justify-end">
             <span>
               Showing <strong className="text-foreground">{visibleCampaigns.length}</strong> of{' '}
               <strong className="text-foreground">{totalItems}</strong>
             </span>
-
             <button
               onClick={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
-              className="flex items-center gap-1.5 font-semibold text-foreground hover:text-primary transition-colors px-3 py-1.5 rounded-lg border bg-background shadow-2xs"
+              className="flex items-center gap-1.5 font-semibold text-foreground hover:text-primary transition-colors px-3 py-1.5 rounded-xl border border-border bg-background"
             >
               <ArrowUpDown className="h-3.5 w-3.5 text-primary" />
-              <span>Created: {sortDirection === 'asc' ? 'Oldest First' : 'Newest First'}</span>
+              {sortDirection === 'asc' ? 'Oldest First' : 'Newest First'}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Campaigns Table */}
-      <div className="rounded-2xl border bg-card shadow-2xs overflow-hidden">
+      {/* ── Campaigns Table ── */}
+      <div className="rounded-2xl bg-card border border-border shadow-card overflow-hidden">
         <Table>
-          <TableHeader className="bg-muted/40">
-            <TableRow>
-              <TableHead className="font-semibold text-xs text-foreground">Campaign Title</TableHead>
-              <TableHead className="font-semibold text-xs text-foreground">Platform & Type</TableHead>
-              <TableHead className="font-semibold text-xs text-foreground">Budget</TableHead>
-              <TableHead className="font-semibold text-xs text-foreground">Units Progress</TableHead>
-              <TableHead className="font-semibold text-xs text-foreground">Status</TableHead>
-              <TableHead className="font-semibold text-xs text-foreground">Created Date</TableHead>
-              <TableHead className="font-semibold text-xs text-foreground text-right">Action</TableHead>
+          <TableHeader>
+            <TableRow className="bg-muted/30 hover:bg-muted/30">
+              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground pl-5">
+                Campaign
+              </TableHead>
+              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
+                Platform & Type
+              </TableHead>
+              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
+                Budget
+              </TableHead>
+              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
+                Progress
+              </TableHead>
+              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
+                Status
+              </TableHead>
+              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
+                Created
+              </TableHead>
+              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground text-right pr-5">
+                Action
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-12 text-muted-foreground text-xs">
-                  <div className="flex flex-col items-center justify-center gap-2">
+                <TableCell colSpan={7} className="text-center py-16">
+                  <div className="flex flex-col items-center gap-2 text-muted-foreground">
                     <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                    <span>Fetching moderation queue campaigns...</span>
+                    <span className="text-xs">Loading campaigns…</span>
                   </div>
                 </TableCell>
               </TableRow>
             ) : visibleCampaigns.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <Layers className="h-8 w-8 text-muted-foreground/50" />
+                <TableCell colSpan={7} className="text-center py-16">
+                  <div className="flex flex-col items-center gap-2">
+                    <Layers className="h-8 w-8 text-muted-foreground/40" />
                     <span className="font-semibold text-foreground text-sm">No campaigns found</span>
-                    <span className="text-xs">No campaign records matched the active filter or search query.</span>
+                    <span className="text-xs text-muted-foreground">Try adjusting your filters or search query.</span>
                   </div>
                 </TableCell>
               </TableRow>
@@ -333,55 +343,47 @@ export function CampaignListPage() {
                 const pct = Math.min(100, Math.round((completed / target) * 100));
 
                 return (
-                  <TableRow key={c.id} className="hover:bg-muted/30 transition-colors">
-                    {/* Title */}
-                    <TableCell className="font-medium text-foreground max-w-[240px]">
+                  <TableRow key={c.id} className="hover:bg-muted/20 transition-colors border-b border-border/60 last:border-0">
+                    {/* Campaign name */}
+                    <TableCell className="pl-5 py-4">
                       <Link
                         to={`/admin/campaigns/${c.id}`}
                         state={{ campaign: c }}
-                        className="hover:text-primary transition-colors block font-semibold truncate text-xs"
+                        className="font-semibold text-sm text-foreground hover:text-primary transition-colors block truncate max-w-[220px]"
                       >
                         {c.name}
                       </Link>
-                      <span className="text-[10px] font-mono text-muted-foreground truncate block">
-                        ID: {c.id.slice(0, 18)}...
+                      <span className="text-[10px] font-mono text-muted-foreground truncate block max-w-[220px]">
+                        {c.id.slice(0, 20)}…
                       </span>
                     </TableCell>
 
-                    {/* Type & Platform */}
-                    <TableCell className="text-xs">
-                      <div className="flex flex-col">
-                        <span className="font-semibold text-foreground">
-                          {c.campaign_type?.display_name || 'Standard Campaign'}
-                        </span>
-                        <span className="text-[10px] font-medium text-primary/80 uppercase tracking-wider">
-                          {c.campaign_type?.platform || 'Multi-platform'}
-                        </span>
-                      </div>
+                    {/* Platform + Type */}
+                    <TableCell className="py-4">
+                      <span className="font-semibold text-xs text-foreground block">
+                        {c.campaign_type?.display_name || 'Standard'}
+                      </span>
+                      <span className="text-[10px] font-semibold text-primary/80 uppercase tracking-wider">
+                        {c.campaign_type?.platform || 'Multi-platform'}
+                      </span>
                     </TableCell>
 
                     {/* Budget */}
-                    <TableCell className="font-mono text-xs font-bold text-foreground">
+                    <TableCell className="font-mono text-sm font-bold text-foreground py-4">
                       {formatNaira(c.budget_cents)}
                     </TableCell>
 
-                    {/* Progress Bar */}
-                    <TableCell className="text-xs max-w-[160px]">
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[10px] font-mono">
-                          <span className="text-muted-foreground">
-                            {completed.toLocaleString()} / {target.toLocaleString()}
-                          </span>
-                          <span className="font-semibold text-foreground">{pct}%</span>
+                    {/* Progress */}
+                    <TableCell className="py-4 max-w-[150px]">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
+                          <span>{completed.toLocaleString()} / {target.toLocaleString()}</span>
+                          <span className="font-bold text-foreground">{pct}%</span>
                         </div>
                         <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all duration-300 ${
-                              pct >= 100
-                                ? 'bg-emerald-500'
-                                : pct > 50
-                                ? 'bg-primary'
-                                : 'bg-amber-500'
+                              pct >= 100 ? 'bg-emerald-500' : pct > 50 ? 'bg-primary' : 'bg-amber-500'
                             }`}
                             style={{ width: `${pct}%` }}
                           />
@@ -389,36 +391,32 @@ export function CampaignListPage() {
                       </div>
                     </TableCell>
 
-                    {/* Status Badge */}
-                    <TableCell>
+                    {/* Status */}
+                    <TableCell className="py-4">
                       <div className="flex items-center gap-1.5">
-                        <span className={`h-2 w-2 rounded-full ${getStatusDotColor(c.status)}`} />
-                        <Badge variant={getStatusBadgeVariant(c.status)} className="capitalize text-[11px] py-0.5">
-                          {c.status.replace('_', ' ')}
+                        <span className={`h-2 w-2 rounded-full shrink-0 ${getStatusDotColor(c.status)}`} />
+                        <Badge variant={getStatusBadgeVariant(c.status)} className="capitalize text-[11px]">
+                          {c.status.replace(/_/g, ' ')}
                         </Badge>
                       </div>
                     </TableCell>
 
-                    {/* Created Date */}
-                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                    {/* Date */}
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap py-4">
                       {formatDate(c.created_at)}
                     </TableCell>
 
                     {/* Action */}
-                    <TableCell className="text-right">
+                    <TableCell className="text-right pr-5 py-4">
                       <Link to={`/admin/campaigns/${c.id}`} state={{ campaign: c }}>
                         {canApprove && c.status === 'pending_review' ? (
-                          <Button
-                            size="sm"
-                            className="h-8 text-xs gap-1.5 bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-2xs"
-                          >
-                            <Zap className="h-3.5 w-3.5" />
-                            Review
+                          <Button size="sm" className="h-8 text-xs gap-1.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold">
+                            <Zap className="h-3.5 w-3.5" /> Review
                           </Button>
                         ) : (
-                          <Button variant="ghost" size="sm" className="h-8 text-xs gap-1.5 text-muted-foreground hover:text-foreground">
-                            <Eye className="h-3.5 w-3.5" />
-                            View
+                          <Button variant="ghost" size="sm" className="h-8 text-xs gap-1 text-muted-foreground hover:text-foreground">
+                            <Eye className="h-3.5 w-3.5" /> View
+                            <ChevronRight className="h-3 w-3" />
                           </Button>
                         )}
                       </Link>
@@ -431,7 +429,7 @@ export function CampaignListPage() {
         </Table>
       </div>
 
-      {/* Pagination Footer */}
+      {/* Pagination */}
       <OffsetPagination page={page} totalPages={totalPages} totalItems={totalItems} perPage={perPage} onPageChange={setPage} />
     </div>
   );
