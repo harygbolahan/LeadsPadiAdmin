@@ -26,6 +26,7 @@ import { WalletFundingsPage } from '@/pages/wallets/WalletFundingsPage';
 import { WithdrawalsPage } from '@/pages/wallets/WithdrawalsPage';
 import { RefundRequestsPage } from '@/pages/wallets/RefundRequestsPage';
 import { FeesAndTaxPage } from '@/pages/settings/FeesAndTaxPage';
+import { PaymentProvidersPage } from '@/pages/settings/PaymentProvidersPage';
 import { CouponsPage } from '@/pages/coupons/CouponsPage';
 import { ReportsPage } from '@/pages/reports/ReportsPage';
 import { TicketListPage } from '@/pages/support/TicketListPage';
@@ -81,6 +82,7 @@ export function App() {
 
             {/* Marketing, Rates, Reports */}
             <Route path="/admin/settings/fees-tax" element={<FeesAndTaxPage />} />
+            <Route path="/admin/settings/payment-providers" element={<PaymentProvidersPage />} />
             <Route path="/admin/coupons" element={<CouponsPage />} />
             <Route path="/admin/reports" element={<ReportsPage />} />
 

@@ -325,6 +325,28 @@ export interface TaxSetting {
   tax_rate_percentage: number;
 }
 
+export interface PaymentProviderAdmin {
+  /** Primary key is the string `code`, not a uuid/id — used directly as the PATCH route param. */
+  code: string;
+  display_name: string;
+  is_enabled: boolean;
+  supported_currencies: string[];
+  sort_order: number;
+  /** Non-secret operational values only (e.g. min/max funding amounts). */
+  config: Record<string, unknown> | null;
+  /** Which secret keys currently have a value — never the values themselves; the API is write-only for secrets. */
+  secrets_configured: string[];
+}
+
+export interface UpdatePaymentProviderPayload {
+  is_enabled?: boolean;
+  supported_currencies?: string[];
+  sort_order?: number;
+  config?: Record<string, unknown>;
+  /** Merged over existing secrets server-side — omit a key to leave it untouched, send '' to clear it. */
+  secrets?: Record<string, string>;
+}
+
 export type CouponType = 'percentage_discount' | 'percentage_bonus' | 'fixed_bonus';
 
 export interface Coupon {

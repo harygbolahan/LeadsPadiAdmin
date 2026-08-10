@@ -4,9 +4,11 @@ import type {
   Coupon,
   CouponType,
   FeeComponent,
+  PaymentProviderAdmin,
   ReconciliationReport,
   RevenueReport,
   TaxSetting,
+  UpdatePaymentProviderPayload,
   Wallet,
   WalletFunding,
   WalletTransaction,
@@ -172,6 +174,24 @@ export function useUpdateTaxSetting() {
     mutationFn: (payload: Partial<TaxSetting>) =>
       apiClient.patch<ApiEnvelope<Partial<TaxSetting>>>('/settings/tax', payload).then((r) => r.data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-tax-setting'] }),
+  });
+}
+
+// ---- Payment Providers ----
+
+export function usePaymentProviders() {
+  return useQuery({
+    queryKey: ['admin-payment-providers'],
+    queryFn: async () => (await apiClient.get<ApiEnvelope<PaymentProviderAdmin[]>>('/payment-providers')).data,
+  });
+}
+
+export function useUpdatePaymentProvider() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ code, ...payload }: UpdatePaymentProviderPayload & { code: string }) =>
+      apiClient.patch<ApiEnvelope<PaymentProviderAdmin>>(`/payment-providers/${code}`, payload).then((r) => r.data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-payment-providers'] }),
   });
 }
 

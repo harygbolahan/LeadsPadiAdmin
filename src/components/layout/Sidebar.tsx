@@ -11,6 +11,7 @@ import {
   RotateCcw,
   Tags,
   Percent,
+  CreditCard,
   BarChart3,
   LifeBuoy,
   History,
@@ -63,6 +64,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Coupons', to: '/admin/coupons', icon: Tags, permission: 'coupons.manage' },
       { label: 'Fees & Tax Settings', to: '/admin/settings/fees-tax', icon: Percent, permission: 'settings.manage' },
+      { label: 'Payment Providers', to: '/admin/settings/payment-providers', icon: CreditCard, permission: 'settings.manage' },
     ],
   },
   {
