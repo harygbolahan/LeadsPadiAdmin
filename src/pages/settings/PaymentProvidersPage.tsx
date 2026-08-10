@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CreditCard, Check, KeyRound } from 'lucide-react';
+import { CreditCard, Check, KeyRound, Landmark } from 'lucide-react';
 import { usePaymentProviders, useUpdatePaymentProvider } from '@/hooks/api/useWallets';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
@@ -10,9 +10,9 @@ import { ApiError } from '@/lib/apiClient';
 // see config/services.php on the backend for the matching env-var fallbacks.
 const SECRET_FIELDS: Record<string, { key: string; label: string; placeholder: string }[]> = {
   pocketfi: [
-    { key: 'secret_key', label: 'Secret Key', placeholder: 'Bearer token + webhook signing key' },
+    { key: 'public_key', label: 'Public Key', placeholder: 'Bearer token for account creation' },
+    { key: 'secret_key', label: 'Secret Key', placeholder: 'Webhook signing key only' },
     { key: 'business_id', label: 'Business ID', placeholder: 'Your PocketFi business ID' },
-    { key: 'bank', label: 'Preferred Bank', placeholder: 'e.g. kuda, saveheaven, palmpay' },
   ],
   stripe: [
     { key: 'key', label: 'Publishable Key', placeholder: 'pk_live_...' },
@@ -46,6 +46,18 @@ export function PaymentProvidersPage() {
   const handleToggleEnabled = async (code: string, isEnabled: boolean) => {
     try {
       await updateProvider.mutateAsync({ code, is_enabled: !isEnabled });
+    } catch (err) {
+      setErrorByCode((prev) => ({ ...prev, [code]: err instanceof ApiError ? err.message : 'Something went wrong.' }));
+    }
+  };
+
+  const handleToggleBank = async (code: string, bankCode: string, enabledBanks: string[]) => {
+    const next = enabledBanks.includes(bankCode)
+      ? enabledBanks.filter((b) => b !== bankCode)
+      : [...enabledBanks, bankCode];
+
+    try {
+      await updateProvider.mutateAsync({ code, config: { enabled_banks: next } });
     } catch (err) {
       setErrorByCode((prev) => ({ ...prev, [code]: err instanceof ApiError ? err.message : 'Something went wrong.' }));
     }
@@ -177,6 +189,42 @@ export function PaymentProvidersPage() {
                       </Button>
                     </div>
                   )}
+                </div>
+              )}
+
+              {provider.bank_catalog && provider.bank_catalog.length > 0 && (
+                <div className="border-t pt-4 space-y-3">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <Landmark className="h-3.5 w-3.5 text-muted-foreground" />
+                    Available Banks
+                  </div>
+                  <p className="text-[11px] text-muted-foreground -mt-2">
+                    Which banks advertisers can generate a dedicated account for. A disabled bank stops appearing
+                    as an option to generate, but doesn't remove accounts already generated against it.
+                  </p>
+
+                  <div className="flex flex-wrap gap-2">
+                    {provider.bank_catalog.map((bank) => {
+                      const enabledBanks = (provider.config?.enabled_banks as string[] | undefined) ?? [];
+                      const isEnabled = enabledBanks.includes(bank.code);
+                      return (
+                        <button
+                          key={bank.code}
+                          type="button"
+                          disabled={!canManage || updateProvider.isPending}
+                          onClick={() => handleToggleBank(provider.code, bank.code, enabledBanks)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors disabled:opacity-50 ${
+                            isEnabled
+                              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-muted/40 border-border text-muted-foreground'
+                          }`}
+                        >
+                          {isEnabled ? <Check className="inline h-3 w-3 mr-1" /> : null}
+                          {bank.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>

@@ -332,10 +332,12 @@ export interface PaymentProviderAdmin {
   is_enabled: boolean;
   supported_currencies: string[];
   sort_order: number;
-  /** Non-secret operational values only (e.g. min/max funding amounts). */
+  /** Non-secret operational values only (e.g. min/max funding amounts, `enabled_banks` for pocketfi). */
   config: Record<string, unknown> | null;
   /** Which secret keys currently have a value — never the values themselves; the API is write-only for secrets. */
   secrets_configured: string[];
+  /** Fixed, non-editable bank option list to pick `config.enabled_banks` from. Only set for pocketfi. */
+  bank_catalog: { code: string; label: string }[] | null;
 }
 
 export interface UpdatePaymentProviderPayload {
