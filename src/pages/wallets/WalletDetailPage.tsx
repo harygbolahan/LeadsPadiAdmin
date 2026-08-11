@@ -147,14 +147,10 @@ export function WalletDetailPage() {
         </div>
 
         {/* Current Balance Indicator */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="rounded-xl border bg-primary/5 border-primary/20 p-4">
             <span className="text-xs text-muted-foreground block font-medium">Available Balance</span>
             <span className="text-2xl font-bold font-mono text-primary">{formatNaira(wallet.available_balance_cents)}</span>
-          </div>
-          <div className="rounded-xl border bg-muted/20 p-4">
-            <span className="text-xs text-muted-foreground block font-medium">Reserved Balance</span>
-            <span className="text-lg font-bold font-mono text-foreground">{formatNaira(wallet.reserved_balance_cents)}</span>
           </div>
           <div className="rounded-xl border bg-muted/20 p-4">
             <span className="text-xs text-muted-foreground block font-medium">Lifetime Funded / Spent</span>
@@ -189,7 +185,7 @@ export function WalletDetailPage() {
             <option value="funding">Funding</option>
             <option value="spend">Spend</option>
             <option value="reservation">Reservation</option>
-            <option value="release">Release</option>
+            <option value="release">Budget Refund</option>
             <option value="platform_fee">Platform Fee</option>
             <option value="tax">Tax</option>
             <option value="withdrawal">Withdrawal</option>

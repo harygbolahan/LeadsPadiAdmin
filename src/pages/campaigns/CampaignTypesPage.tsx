@@ -13,6 +13,7 @@ import {
 import {
   useCampaignTypes,
   useDisableCampaignType,
+  useEnableCampaignType,
 } from '@/hooks/api/useCampaigns';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
@@ -24,6 +25,7 @@ export function CampaignTypesPage() {
   const navigate = useNavigate();
   const { data: campaignTypes = [], isLoading } = useCampaignTypes();
   const disableCampaignType = useDisableCampaignType();
+  const enableCampaignType = useEnableCampaignType();
   const canManage = useAdminPermission('settings.manage');
 
   const enabledCount   = campaignTypes.filter((t) => t.is_enabled).length;
@@ -209,12 +211,21 @@ export function CampaignTypesPage() {
                         >
                           <Edit2 className="h-3.5 w-3.5" />
                         </button>
-                        {t.is_enabled && (
+                        {t.is_enabled ? (
                           <button
                             disabled={disableCampaignType.isPending}
                             onClick={(e) => { e.stopPropagation(); disableCampaignType.mutate(t.id); }}
                             className="flex h-8 w-8 items-center justify-center rounded-lg text-amber-600 hover:bg-amber-500/10 transition-colors disabled:opacity-50"
-                            title="Disable (permanent — no re-enable endpoint)"
+                            title="Disable"
+                          >
+                            <Power className="h-3.5 w-3.5" />
+                          </button>
+                        ) : (
+                          <button
+                            disabled={enableCampaignType.isPending}
+                            onClick={(e) => { e.stopPropagation(); enableCampaignType.mutate(t.id); }}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-500/10 transition-colors disabled:opacity-50"
+                            title="Enable"
                           >
                             <Power className="h-3.5 w-3.5" />
                           </button>

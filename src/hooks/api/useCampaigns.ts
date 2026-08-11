@@ -56,6 +56,15 @@ export function useDisableCampaignType() {
   });
 }
 
+export function useEnableCampaignType() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiClient.post<ApiEnvelope<CampaignType>>(`/campaign-types/${id}/enable`).then((r) => r.data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] }),
+  });
+}
+
 // ---- Moderation Queue (campaigns.view) ----
 
 export interface CampaignListParams {
