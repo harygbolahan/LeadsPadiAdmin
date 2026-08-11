@@ -55,14 +55,14 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Users', to: '/admin/users', icon: Users, permission: 'users.view' },
       { label: 'Wallet Fundings', to: '/admin/wallet-fundings', icon: Wallet, permission: 'wallets.view' },
-      { label: 'Withdrawals Queue', to: '/admin/withdrawals', icon: Receipt, permission: 'withdrawals.review' },
+      // { label: 'Withdrawals Queue', to: '/admin/withdrawals', icon: Receipt, permission: 'withdrawals.review' },
       { label: 'Refund Requests', to: '/admin/refund-requests', icon: RotateCcw, permission: 'wallets.view' },
     ],
   },
   {
     groupName: 'Marketing & Rates',
     items: [
-      { label: 'Coupons', to: '/admin/coupons', icon: Tags, permission: 'coupons.manage' },
+      // { label: 'Coupons', to: '/admin/coupons', icon: Tags, permission: 'coupons.manage' },
       { label: 'Fees & Tax Settings', to: '/admin/settings/fees-tax', icon: Percent, permission: 'settings.manage' },
       { label: 'Payment Providers', to: '/admin/settings/payment-providers', icon: CreditCard, permission: 'settings.manage' },
     ],

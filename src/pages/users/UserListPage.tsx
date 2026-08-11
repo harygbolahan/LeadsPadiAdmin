@@ -122,7 +122,7 @@ export function UserListPage() {
           </div>
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+          {/* <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
             <div className="flex items-center rounded-xl bg-muted/60 p-1 text-xs">
               <button
                 onClick={() => setBillingFilter('all')}
@@ -176,7 +176,7 @@ export function UserListPage() {
                 Suspended
               </button>
             </div>
-          </div>
+          </div> */}
         </div>
 
         {searchTooShort && (
@@ -196,12 +196,6 @@ export function UserListPage() {
               </TableHead>
               <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
                 Wallet Balance
-              </TableHead>
-              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
-                Billing Mode
-              </TableHead>
-              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
-                Credit Limit
               </TableHead>
               <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
                 Campaigns
@@ -262,27 +256,8 @@ export function UserListPage() {
                     {formatNaira(u.wallet?.available_balance_cents)}
                   </TableCell>
 
-                  <TableCell className="py-4">
-                    <Badge variant={u.billing_mode === 'invoice' ? 'primary' : 'outline'} className="capitalize text-[11px]">
-                      {u.billing_mode === 'invoice' ? (
-                        <span className="flex items-center gap-1">
-                          <FileText className="h-3 w-3" /> Invoice
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1">
-                          <Wallet className="h-3 w-3" /> Wallet
-                        </span>
-                      )}
-                    </Badge>
-                  </TableCell>
+                  
 
-                  <TableCell className="py-4 font-mono text-xs text-muted-foreground">
-                    {u.billing_mode === 'invoice' ? (
-                      <span className="font-semibold text-foreground">{formatNaira(u.invoice_credit_limit_cents)}</span>
-                    ) : (
-                      '—'
-                    )}
-                  </TableCell>
 
                   <TableCell className="py-4 text-xs font-semibold text-foreground">
                     {u.campaigns_count ?? 0}

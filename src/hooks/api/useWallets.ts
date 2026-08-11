@@ -38,6 +38,19 @@ export function useWalletTransactions(uuid: string | undefined, params: { type?:
   });
 }
 
+export function useFundWalletByEmail() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ email, amount_cents, reason }: { email: string; amount_cents: number; reason: string }) =>
+      apiClient.post<ApiEnvelope<Wallet>>('/wallets/fund-by-email', { email, amount_cents, reason }).then((r) => r.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-wallet'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-user'] });
+    },
+  });
+}
+
 export function useAdjustWallet() {
   const queryClient = useQueryClient();
   return useMutation({

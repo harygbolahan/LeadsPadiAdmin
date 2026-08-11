@@ -104,9 +104,9 @@ export function UserDetailPage() {
                 <Badge variant={!user.is_suspended ? 'success' : 'destructive'} className="capitalize text-xs py-0.5">
                   {!user.is_suspended ? 'Active' : 'Suspended'}
                 </Badge>
-                <Badge variant={user.billing_mode === 'invoice' ? 'primary' : 'outline'} className="capitalize text-xs py-0.5">
+                {/* <Badge variant={user.billing_mode === 'invoice' ? 'primary' : 'outline'} className="capitalize text-xs py-0.5">
                   {user.billing_mode === 'invoice' ? 'Invoice Mode' : 'Prepaid Wallet'}
-                </Badge>
+                </Badge> */}
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                 <span className="font-mono text-foreground font-semibold bg-muted px-2 py-0.5 rounded-md">
@@ -123,7 +123,7 @@ export function UserDetailPage() {
           {/* Action buttons */}
           {canManage && (
             <div className="flex items-center gap-2 flex-wrap border-t md:border-t-0 pt-4 md:pt-0 border-border shrink-0">
-              <Button
+              {/* <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setConfirmBillingOpen(true)}
@@ -132,7 +132,7 @@ export function UserDetailPage() {
               >
                 <CreditCard className="h-3.5 w-3.5 text-primary" />
                 Switch to {user.billing_mode === 'wallet' ? 'Invoice' : 'Wallet'} Mode
-              </Button>
+              </Button> */}
 
               <Button
                 variant="outline"
@@ -207,15 +207,7 @@ export function UserDetailPage() {
                 <span className="font-mono font-bold text-base text-foreground block">{user.campaigns_count ?? 0}</span>
                 <span className="text-muted-foreground text-[10px]">Campaigns</span>
               </div>
-              {user.invoices_count !== undefined && (
-                <>
-                  <div className="h-6 w-px bg-border" />
-                  <div>
-                    <span className="font-mono font-bold text-base text-foreground block">{user.invoices_count}</span>
-                    <span className="text-muted-foreground text-[10px]">Invoices</span>
-                  </div>
-                </>
-              )}
+              
             </div>
           </div>
         </div>

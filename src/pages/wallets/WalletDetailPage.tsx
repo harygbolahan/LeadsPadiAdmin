@@ -284,7 +284,7 @@ export function WalletDetailPage() {
             <input
               type="number"
               step="100"
-              min="1"
+              min="0"
               value={amountMajor}
               onChange={(e) => setAmountMajor(Number(e.target.value))}
               required
