@@ -12,6 +12,8 @@ import {
   Tags,
   Percent,
   CreditCard,
+  Landmark,
+  Link2,
   BarChart3,
   LifeBuoy,
   History,
@@ -65,6 +67,8 @@ const NAV_GROUPS: NavGroup[] = [
       // { label: 'Coupons', to: '/admin/coupons', icon: Tags, permission: 'coupons.manage' },
       { label: 'Fees & Tax Settings', to: '/admin/settings/fees-tax', icon: Percent, permission: 'settings.manage' },
       { label: 'Payment Providers', to: '/admin/settings/payment-providers', icon: CreditCard, permission: 'settings.manage' },
+      { label: 'Platform Treasury', to: '/admin/platform-treasury', icon: Landmark, permission: 'wallets.view' },
+      { label: 'TaskFarm Integration', to: '/admin/settings/integration-connection', icon: Link2, permission: 'settings.manage' },
     ],
   },
   {

@@ -184,6 +184,14 @@ export interface CampaignType {
   is_enabled: boolean;
   fulfillment_mode: 'manual_review' | 'auto';
   sort_order: number;
+  /** Admin-editable — TaskFarm's fixed TaskType enum code (uppercase snake_case), e.g. WEBSITE_VISIT. */
+  integration_task_type: string | null;
+  /** Read-only — auto-synced hourly from TaskFarm's category catalog. Never sent in a PATCH body. */
+  integration_category_uuid: string | null;
+  /** Read-only — auto-synced hourly, TaskFarm's cost (in cents) to fulfill one unit. Never sent in a PATCH body. */
+  payout_rate_cents: number | null;
+  /** Read-only — ISO8601 timestamp of the last successful sync. Never sent in a PATCH body. */
+  payout_rate_synced_at: string | null;
 }
 
 /** Curated shape nested inside a Campaign — distinct from CampaignAssetReviewResult, the raw dump the review endpoint itself returns. */
@@ -251,6 +259,28 @@ export interface WalletTransaction {
   event_reference: string;
   campaign_id: string | null;
   notes: string | null;
+  created_at: string;
+}
+
+/**
+ * The company's own balance for paying fulfillment partners like TaskFarm —
+ * distinct from any advertiser's Wallet. Singleton resource, no id/uuid.
+ */
+export interface PlatformTreasury {
+  balance_cents: number;
+  lifetime_funded_cents: number;
+  lifetime_paid_out_cents: number;
+}
+
+export interface PlatformTreasuryTransaction {
+  uuid: string;
+  type: 'fund' | 'payout';
+  amount_cents: number;
+  balance_after_cents: number;
+  event_reference: string;
+  reference_type: string | null;
+  reference_id: string | null;
+  reason: string | null;
   created_at: string;
 }
 
@@ -347,6 +377,29 @@ export interface UpdatePaymentProviderPayload {
   config?: Record<string, unknown>;
   /** Merged over existing secrets server-side — omit a key to leave it untouched, send '' to clear it. */
   secrets?: Record<string, string>;
+}
+
+/**
+ * Singleton connection record linking this CampaignHQ instance to a partner's
+ * TaskFarm instance (base URL + api_key + webhook_secret, produced by
+ * TaskFarmAdmin's "Add Source → Issue Key → Rotate Secret" flow). Write-only
+ * for secrets — the API never returns raw values, only which keys are set.
+ */
+export interface IntegrationConnection {
+  base_url: string | null;
+  is_connected: boolean;
+  /** Subset of ['api_key', 'webhook_secret'] — whichever secrets currently have a value. */
+  secrets_configured: string[];
+  updated_at: string | null;
+}
+
+export interface UpdateIntegrationConnectionPayload {
+  base_url?: string;
+  /** Merged over existing secrets server-side — omit a key to leave it untouched, send '' to clear it. */
+  secrets?: {
+    api_key?: string;
+    webhook_secret?: string;
+  };
 }
 
 export type CouponType = 'percentage_discount' | 'percentage_bonus' | 'fixed_bonus';

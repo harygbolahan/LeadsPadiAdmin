@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Save, AlertTriangle, Layers } from 'lucide-react';
+import { ArrowLeft, Save, AlertTriangle, Layers, Link2 } from 'lucide-react';
 import {
   useCampaignTypes,
   useCreateCampaignType,
@@ -41,6 +41,15 @@ function Field({ label, hint, required, children }: { label: string; hint?: stri
       </label>
       {children}
       {hint && <p className="text-[11px] text-muted-foreground leading-relaxed">{hint}</p>}
+    </div>
+  );
+}
+
+function ReadOnlyRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-muted/20 px-4 py-2.5">
+      <span className="text-xs font-semibold text-muted-foreground">{label}</span>
+      <span className="text-xs font-mono font-bold text-foreground text-right">{value}</span>
     </div>
   );
 }
@@ -406,6 +415,41 @@ export function CampaignTypeFormPage() {
               ⚠️ Overridden by the global "Require Campaign Review" kill switch in Platform Settings when enabled.
             </p>
           </div>
+        </div>
+
+        {/* ── Integration (TaskFarm) ── */}
+        <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-5">
+          <SectionLabel>
+            <span className="inline-flex items-center gap-1.5">
+              <Link2 className="h-3.5 w-3.5" /> Integration
+            </span>
+          </SectionLabel>
+
+          {isEditing && existing && (existing.integration_task_type || existing.integration_category_uuid || existing.payout_rate_cents !== null) ? (
+            <div className="space-y-2 pt-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Auto-mapped to TaskFarm — read-only
+              </p>
+              <ReadOnlyRow label="TaskFarm Task Type" value={existing.integration_task_type ?? 'Not yet mapped'} />
+              <ReadOnlyRow label="TaskFarm Category UUID" value={existing.integration_category_uuid ?? 'Not yet synced'} />
+              <ReadOnlyRow
+                label="Synced Payout Rate"
+                value={
+                  existing.payout_rate_cents !== null
+                    ? `${formatNaira(existing.payout_rate_cents)} (last synced: ${
+                        existing.payout_rate_synced_at ? new Date(existing.payout_rate_synced_at).toLocaleString() : 'unknown'
+                      })`
+                    : 'Not yet synced'
+                }
+              />
+            </div>
+          ) : (
+            <p className="text-[11px] text-muted-foreground">
+              {isEditing
+                ? "Not yet mapped — TaskFarm auto-provisions a matching task type the first time a campaign of this type is pushed, or an admin can create one manually on TaskFarm using this type's slug (uppercased) as the code."
+                : 'The TaskFarm task type, category, and payout rate are mapped automatically the first time a campaign of this type syncs — nothing to configure here.'}
+            </p>
+          )}
         </div>
 
         {/* ── Submit bar ── */}

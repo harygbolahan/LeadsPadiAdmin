@@ -1,5 +1,4 @@
-// const API_BASE_URL = import.meta.env.VITE_API_URL
-const API_BASE_URL = "https://campaign.taskpadi.ng/api/v1/admin"
+const API_BASE_URL = import.meta.env.VITE_API_URL || "https://campaign.taskpadi.ng/api/v1/admin"
 
 
 const TOKEN_STORAGE_KEY = 'campaignhq_admin_token'
