@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { History, Eye, Calendar, AlertTriangle } from 'lucide-react';
+import { History, Eye, Calendar, AlertTriangle, Search, X, Shield } from 'lucide-react';
 import { useAuditLogs } from '@/hooks/api/useAuditLogs';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
@@ -11,17 +11,15 @@ import { formatDateTime } from '@/lib/formatters';
 import type { AuditLog } from '@/types/admin';
 
 export function AuditLogsPage() {
-  // "event" filter actually matches against the log's `description` field, not a
-  // literal `event` column (which is almost always null in this codebase) — see audit-logs.md.
   const [eventSearch, setEventSearch] = useState('');
 
-  // Date Range state with 366-day cap — the backend's own overflow error on this
-  // endpoint has no `error_code`, so this is clamped client-side.
+  // Date Range state with 366-day cap
   const now = new Date();
   const today = now.toISOString().split('T')[0];
   const thirtyDaysAgoDate = new Date(now);
   thirtyDaysAgoDate.setDate(thirtyDaysAgoDate.getDate() - 30);
   const thirtyDaysAgo = thirtyDaysAgoDate.toISOString().split('T')[0];
+
   const [fromDate, setFromDate] = useState(thirtyDaysAgo);
   const [toDate, setToDate] = useState(today);
   const [dateError, setDateError] = useState('');
@@ -63,11 +61,19 @@ export function AuditLogsPage() {
     }
   };
 
+  const applyPreset = (days: number) => {
+    const end = new Date();
+    const start = new Date();
+    start.setDate(start.getDate() - days);
+    handleDateChange(start.toISOString().split('T')[0], end.toISOString().split('T')[0]);
+  };
+
   const handleNext = () => {
     if (!nextCursor) return;
     setCursorHistory((h) => [...h, cursor]);
     setCursor(nextCursor);
   };
+
   const handlePrev = () => {
     setCursorHistory((h) => {
       const next = [...h];
@@ -77,133 +83,223 @@ export function AuditLogsPage() {
     });
   };
 
+  // Helper for event badge color styling
+  const getEventBadgeClass = (description: string) => {
+    const desc = description.toLowerCase();
+    if (desc.includes('delete') || desc.includes('remove') || desc.includes('destroy')) {
+      return 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20';
+    }
+    if (desc.includes('create') || desc.includes('add') || desc.includes('fund')) {
+      return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20';
+    }
+    if (desc.includes('update') || desc.includes('edit') || desc.includes('change')) {
+      return 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20';
+    }
+    return 'bg-primary/10 text-primary border border-primary/20';
+  };
+
   const properties = selectedLog?.properties ?? {};
   const before = (properties.before as Record<string, unknown>) ?? {};
   const after = (properties.after as Record<string, unknown>) ?? {};
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-          <History className="h-6 w-6 text-primary" />
-          System Audit Trail Logs
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Cursor-paginated audit trail of all administrative actions with property before/after state diffs.
-        </p>
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card rounded-2xl border border-border p-6 shadow-xs">
+        <div className="flex items-center gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary shrink-0 border border-primary/20">
+            <History className="h-6 w-6" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-black tracking-tight text-foreground">System Audit Logs</h1>
+              <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-bold border border-primary/20">
+                Security Trail
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Comprehensive audit stream of administrative actions, permission mutations, and property state diffs.
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Date Cap Alert */}
       {dateError && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400">
+        <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs font-bold text-rose-600 dark:text-rose-400">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{dateError}</span>
         </div>
       )}
 
-      {/* Filter Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border bg-card p-4 shadow-xs">
-        <input
-          type="text"
-          value={eventSearch}
-          onChange={(e) => {
-            setEventSearch(e.target.value);
-            setCursor(undefined);
-            setCursorHistory([]);
-          }}
-          placeholder="Filter Event Name (e.g. role_permissions_updated)..."
-          className="rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
-        />
+      {/* Filter & Date Controls */}
+      <div className="bg-card rounded-2xl border border-border p-4 shadow-xs space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          {/* Event Search Input */}
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <input
+              type="text"
+              value={eventSearch}
+              onChange={(e) => {
+                setEventSearch(e.target.value);
+                setCursor(undefined);
+                setCursorHistory([]);
+              }}
+              placeholder="Search event name (e.g. role_updated)..."
+              className="w-full rounded-xl border border-input bg-background pl-10 pr-9 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
+            />
+            {eventSearch && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEventSearch('');
+                  setCursor(undefined);
+                  setCursorHistory([]);
+                }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
 
-        {/* Date Filters */}
-        <div className="flex items-center gap-2">
-          <Calendar className="h-4 w-4 text-muted-foreground shrink-0" />
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(e) => handleDateChange(e.target.value, toDate)}
-            className="w-full rounded-md border bg-background px-2 py-1 text-xs"
-          />
-          <span className="text-xs text-muted-foreground">to</span>
-          <input
-            type="date"
-            value={toDate}
-            onChange={(e) => handleDateChange(fromDate, e.target.value)}
-            className="w-full rounded-md border bg-background px-2 py-1 text-xs"
-          />
+          {/* Quick Date Range Presets */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => applyPreset(7)}
+              className="px-3 py-2 rounded-xl text-xs font-bold bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors flex-1"
+            >
+              Last 7D
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset(30)}
+              className="px-3 py-2 rounded-xl text-xs font-bold bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors flex-1"
+            >
+              Last 30D
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset(90)}
+              className="px-3 py-2 rounded-xl text-xs font-bold bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors flex-1"
+            >
+              Last 90D
+            </button>
+          </div>
+
+          {/* Date Picker Range Inputs */}
+          <div className="flex items-center gap-2">
+            <Calendar className="h-4 w-4 text-muted-foreground shrink-0" />
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => handleDateChange(e.target.value, toDate)}
+              className="w-full rounded-xl border border-input bg-background px-3 py-1.5 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
+            />
+            <span className="text-xs font-bold text-muted-foreground">to</span>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => handleDateChange(fromDate, e.target.value)}
+              className="w-full rounded-xl border border-input bg-background px-3 py-1.5 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
+            />
+          </div>
         </div>
       </div>
 
-      {/* Table */}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Event Name</TableHead>
-            <TableHead>Causer</TableHead>
-            <TableHead>Target Subject</TableHead>
-            <TableHead>Timestamp</TableHead>
-            <TableHead className="text-right">Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {isLoading ? (
-            <TableRow>
-              <TableCell colSpan={5} className="text-center py-8 text-muted-foreground text-xs">
-                Loading audit logs...
-              </TableCell>
-            </TableRow>
-          ) : logs.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={5} className="text-center py-8 text-muted-foreground text-xs">
-                No audit log entries match the specified filters.
-              </TableCell>
-            </TableRow>
-          ) : (
-            logs.map((log) => (
-              <TableRow key={log.id}>
-                <TableCell className="font-semibold text-foreground">
-                  <Badge variant="primary">{log.description}</Badge>
-                  <span className="text-[10px] text-muted-foreground block mt-1">{log.log_name}</span>
-                </TableCell>
-                <TableCell className="text-xs">
-                  <span className="font-medium text-foreground">{log.causer_name ?? 'System'}</span>
-                  {log.causer_type && (
-                    <span className="text-muted-foreground block text-[11px]">
-                      {log.causer_type.split('\\').pop()} #{log.causer_id}
-                    </span>
-                  )}
-                </TableCell>
-                <TableCell className="text-xs font-mono">
-                  {log.subject_type ? (
-                    <>
-                      {log.subject_type.split('\\').pop()} <span className="text-muted-foreground">#{log.subject_id ?? '—'}</span>
-                    </>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
-                </TableCell>
-                <TableCell className="text-xs text-muted-foreground">
-                  {formatDateTime(log.created_at)}
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelectedLog(log)}
-                    className="h-8 gap-1"
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                    Inspect Diff Drawer
-                  </Button>
-                </TableCell>
+      {/* Table Card */}
+      <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden space-y-0">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/40 hover:bg-muted/40">
+                <TableHead className="font-bold text-[11px] uppercase tracking-wider">Event &amp; Action</TableHead>
+                <TableHead className="font-bold text-[11px] uppercase tracking-wider">Causer (Admin / System)</TableHead>
+                <TableHead className="font-bold text-[11px] uppercase tracking-wider">Target Subject</TableHead>
+                <TableHead className="font-bold text-[11px] uppercase tracking-wider">Timestamp</TableHead>
+                <TableHead className="font-bold text-[11px] uppercase tracking-wider text-right">Action</TableHead>
               </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-12 text-xs font-semibold text-muted-foreground">
+                    Loading audit trail entries...
+                  </TableCell>
+                </TableRow>
+              ) : logs.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <History className="h-8 w-8 text-muted-foreground/50" />
+                      <p className="text-xs font-bold text-foreground">No audit trail entries match your filters.</p>
+                      <p className="text-[11px] text-muted-foreground">Adjust date range or clear search filter to view more logs.</p>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                logs.map((log) => (
+                  <TableRow key={log.id} className="hover:bg-muted/30 transition-colors">
+                    <TableCell>
+                      <Badge className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md ${getEventBadgeClass(log.description)}`}>
+                        {log.description}
+                      </Badge>
+                      <span className="text-[10px] text-muted-foreground font-mono block mt-1">Log: {log.log_name}</span>
+                    </TableCell>
 
-      <CursorPagination hasMore={!!nextCursor} hasPrevious={cursorHistory.length > 0} onNext={handleNext} onPrev={handlePrev} />
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-full bg-primary/10 text-primary font-bold text-[10px] flex items-center justify-center shrink-0">
+                          {log.causer_name ? log.causer_name.charAt(0).toUpperCase() : <Shield className="w-3 h-3" />}
+                        </div>
+                        <div>
+                          <span className="text-xs font-bold text-foreground block">{log.causer_name ?? 'System Automated'}</span>
+                          {log.causer_type && (
+                            <span className="text-[10px] text-muted-foreground font-mono">
+                              {log.causer_type.split('\\').pop()} #{log.causer_id}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+
+                    <TableCell className="text-xs font-mono">
+                      {log.subject_type ? (
+                        <span className="inline-flex items-center gap-1 bg-muted px-2 py-0.5 rounded-md border border-border text-[11px] font-semibold text-foreground">
+                          {log.subject_type.split('\\').pop()}{' '}
+                          <span className="text-primary font-mono font-bold">#{log.subject_id ?? '—'}</span>
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground italic text-[11px]">—</span>
+                      )}
+                    </TableCell>
+
+                    <TableCell className="text-xs font-medium text-muted-foreground">{formatDateTime(log.created_at)}</TableCell>
+
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedLog(log)}
+                        className="h-8 gap-1.5 font-bold text-xs hover:bg-primary/10 hover:text-primary"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        Inspect Diff
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
+        <div className="p-4 border-t border-border">
+          <CursorPagination hasMore={!!nextCursor} hasPrevious={cursorHistory.length > 0} onNext={handleNext} onPrev={handlePrev} />
+        </div>
+      </div>
 
       {/* Slide-over Drawer for Audit Log Entry Visual Diff */}
       <Drawer
@@ -214,20 +310,36 @@ export function AuditLogsPage() {
         size="lg"
       >
         <div className="space-y-4 pt-2">
+          {selectedLog && (
+            <div className="rounded-xl border border-border bg-muted/30 p-4 text-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-muted-foreground">Log Entry ID: <code className="font-mono font-bold text-foreground">{selectedLog.id}</code></span>
+                <span className="text-muted-foreground">Executed At: <strong className="text-foreground">{formatDateTime(selectedLog.created_at)}</strong></span>
+              </div>
+              <div className="flex items-center gap-2 pt-1 border-t border-border/50">
+                <Badge className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 ${getEventBadgeClass(selectedLog.description)}`}>
+                  {selectedLog.description}
+                </Badge>
+                <span className="text-muted-foreground font-mono text-[11px]">Subject: {selectedLog.subject_type ?? 'None'} #{selectedLog.subject_id ?? '—'}</span>
+              </div>
+            </div>
+          )}
+
           {selectedLog && (Object.keys(before).length > 0 || Object.keys(after).length > 0) ? (
             <DiffViewer before={before} after={after} />
           ) : selectedLog ? (
             <div className="space-y-2">
-              <p className="text-xs text-muted-foreground italic">
-                This entry's properties don't follow the before/after shape — raw dump below.
+              <p className="text-xs text-muted-foreground font-medium italic">
+                This entry's properties do not contain before/after state pairs — raw payload below:
               </p>
-              <pre className="rounded-lg border bg-muted/20 p-4 text-[11px] font-mono overflow-x-auto">
+              <pre className="rounded-xl border border-border bg-muted/40 p-4 text-[11px] font-mono overflow-x-auto text-foreground">
                 {JSON.stringify(selectedLog.properties, null, 2)}
               </pre>
             </div>
           ) : null}
-          <div className="flex justify-end pt-4 border-t">
-            <Button variant="outline" onClick={() => setSelectedLog(null)}>
+
+          <div className="flex justify-end pt-4 border-t border-border">
+            <Button variant="outline" onClick={() => setSelectedLog(null)} className="font-bold text-xs">
               Close Drawer
             </Button>
           </div>
@@ -236,3 +348,4 @@ export function AuditLogsPage() {
     </div>
   );
 }
+

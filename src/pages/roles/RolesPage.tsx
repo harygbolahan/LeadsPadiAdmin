@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Plus, Edit2, Trash2, UserPlus, Check } from 'lucide-react';
+import { ShieldCheck, Plus, Edit2, Trash2, UserPlus, Check, Users, Zap } from 'lucide-react';
 import {
   useRoles,
   usePermissionCatalog,
@@ -136,18 +136,26 @@ export function RolesPage() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <ShieldCheck className="h-6 w-6 text-primary" />
-            Roles & Access Permissions
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Manage administrative access levels, operational permissions, and team member role assignments.
-          </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card rounded-2xl border border-border p-6 shadow-xs">
+        <div className="flex items-center gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary shrink-0 border border-primary/20">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-black tracking-tight text-foreground">Roles &amp; Access Controls</h1>
+              <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-bold border border-primary/20">
+                {roles.length} Active Roles
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Manage administrative access levels, operational permissions, and team member role assignments.
+            </p>
+          </div>
         </div>
+
         {canManage && (
-          <Button onClick={openCreateModal} className="gap-2">
+          <Button onClick={openCreateModal} className="gap-2 font-bold shadow-xs shrink-0">
             <Plus className="h-4 w-4" />
             Create Custom Role
           </Button>
@@ -161,56 +169,79 @@ export function RolesPage() {
           const isSystemRole = (SYSTEM_ROLE_NAMES as readonly string[]).includes(role.name);
 
           return (
-            <div key={role.id} className="rounded-2xl border bg-card p-6 shadow-xs flex flex-col justify-between space-y-4">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-bold text-foreground">{role.name}</h3>
-                    {isSystemRole && <Badge variant="primary">System Standard Role</Badge>}
+            <div
+              key={role.id}
+              className={`rounded-2xl border bg-card p-6 shadow-xs flex flex-col justify-between space-y-5 transition-all ${
+                isSuperAdmin ? 'border-primary/40 bg-gradient-to-br from-primary/5 via-card to-card' : 'border-border hover:border-border/80'
+              }`}
+            >
+              <div className="space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-lg font-black text-foreground tracking-tight">{role.name}</h3>
+                      {isSystemRole ? (
+                        <Badge className="text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 px-2 py-0.5">
+                          System Role
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5">
+                          Custom Role
+                        </Badge>
+                      )}
+                    </div>
+                    {role.users_count !== undefined && (
+                      <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 mt-1">
+                        <Users className="w-3.5 h-3.5 text-primary" /> {role.users_count} Team Member{role.users_count === 1 ? '' : 's'} Assigned
+                      </span>
+                    )}
                   </div>
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    {role.users_count !== undefined ? `${role.users_count} Team Members Assigned` : ''}
-                  </span>
                 </div>
 
                 {/* Permission Chips */}
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {isSuperAdmin ? (
-                    <Badge variant="success" className="py-1 px-3 text-xs font-semibold">
-                      ⚡ Full System Access (Unrestricted Administrator)
-                    </Badge>
-                  ) : (
-                    role.permissions.map((perm) => (
-                      <Badge key={perm} variant="outline" className="text-xs py-0.5 px-2 font-medium">
-                        {formatPermissionLabel(perm)}
+                <div className="space-y-1.5 pt-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                    Granted Operational Scope:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {isSuperAdmin ? (
+                      <Badge variant="success" className="py-1 px-3 text-xs font-bold gap-1.5">
+                        <Zap className="h-3.5 w-3.5" /> Full System Access (Unrestricted Administrator)
                       </Badge>
-                    ))
-                  )}
+                    ) : role.permissions.length === 0 ? (
+                      <span className="text-xs text-muted-foreground italic">No permissions assigned</span>
+                    ) : (
+                      role.permissions.map((perm) => (
+                        <Badge key={perm} variant="outline" className="text-xs py-1 px-2.5 font-semibold bg-muted/30">
+                          {formatPermissionLabel(perm)}
+                        </Badge>
+                      ))
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* Actions */}
+              {/* Actions Footer */}
               {canManage && (
-                <div className="flex items-center justify-end gap-2 pt-3 border-t">
+                <div className="flex items-center justify-end gap-2 pt-4 border-t border-border">
                   <Button
                     variant="outline"
                     size="sm"
                     disabled={isSuperAdmin}
                     onClick={() => openEditModal(role)}
-                    className="h-8 gap-1 text-xs"
+                    className="h-8 gap-1.5 font-bold text-xs hover:border-primary"
                   >
-                    <Edit2 className="h-3.5 w-3.5" /> Edit Permissions
+                    <Edit2 className="h-3.5 w-3.5 text-primary" /> Edit Permissions
                   </Button>
 
-                  {/* Super Admin cannot be deleted */}
                   {!isSuperAdmin && (
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => setDeletingRoleId(role.id)}
-                      className="h-8 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
+                      className="h-8 gap-1.5 font-bold text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
                     >
-                      <Trash2 className="h-3.5 w-3.5" /> Delete
+                      <Trash2 className="h-3.5 w-3.5" /> Delete Role
                     </Button>
                   )}
                 </div>
@@ -232,24 +263,26 @@ export function RolesPage() {
       />
 
       {/* Assign Role to Admin User Section */}
-      <div className="rounded-2xl border bg-card p-6 shadow-xs space-y-4">
+      <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
         <div>
-          <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+          <h2 className="text-lg font-black text-foreground flex items-center gap-2 tracking-tight">
             <UserPlus className="h-5 w-5 text-primary" />
             Assign Role to Team Member
           </h2>
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Enter an administrator user's unique ID to update their assigned system role and access scope.
           </p>
         </div>
 
         {assignError && (
-          <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600">{assignError}</div>
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs font-bold text-rose-600 dark:text-rose-400">
+            {assignError}
+          </div>
         )}
 
         <form onSubmit={handleAssignRoleSubmit} className="flex flex-col sm:flex-row items-end gap-3 max-w-xl">
           <div className="flex-1 w-full">
-            <label className="block text-xs font-semibold text-foreground mb-1">
+            <label className="block text-xs font-bold text-foreground mb-1">
               Admin User ID (UUID)
             </label>
             <input
@@ -258,17 +291,17 @@ export function RolesPage() {
               onChange={(e) => setTargetAdminUuid(e.target.value)}
               placeholder="e.g. 9d2f4a1c-6e3b-4a5d-8c9f-1b2a3c4d5e6f"
               required
-              className="w-full rounded-lg border bg-background px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-xs font-mono font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
             />
           </div>
 
           <div className="w-full sm:w-48">
-            <label className="block text-xs font-semibold text-foreground mb-1">Select Role</label>
+            <label className="block text-xs font-bold text-foreground mb-1">Select Role</label>
             <select
               value={assignedRoleName}
               onChange={(e) => setAssignedRoleName(e.target.value)}
               required
-              className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
             >
               <option value="" disabled>Choose a role...</option>
               {roles.map((r) => (
@@ -279,7 +312,7 @@ export function RolesPage() {
             </select>
           </div>
 
-          <Button type="submit" disabled={assignAdminRole.isPending} className="gap-2 shrink-0">
+          <Button type="submit" disabled={assignAdminRole.isPending} className="gap-2 shrink-0 font-bold h-10 px-5 shadow-xs">
             {assignSuccess ? <Check className="h-4 w-4 text-emerald-400" /> : null}
             {assignSuccess ? 'Role Assigned!' : assignAdminRole.isPending ? 'Assigning...' : 'Assign Role'}
           </Button>
@@ -295,25 +328,25 @@ export function RolesPage() {
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4 pt-2">
           {errorMsg && (
-            <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600">
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs font-bold text-rose-600 dark:text-rose-400">
               {errorMsg}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1">Role Name</label>
+            <label className="block text-xs font-bold text-foreground mb-1">Role Name</label>
             <input
               type="text"
               value={roleName}
               onChange={(e) => setRoleName(e.target.value)}
               placeholder="e.g. Campaign Inspector"
               required
-              className="w-full rounded-lg border bg-background px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
             />
           </div>
 
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-foreground">
+            <label className="block text-xs font-bold text-foreground">
               Permission Catalog Checklist ({permissionCatalog.length} Items)
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
@@ -324,13 +357,15 @@ export function RolesPage() {
                     type="button"
                     key={perm}
                     onClick={() => togglePermission(perm)}
-                    className={`flex items-start gap-2 p-2.5 rounded-lg border text-left transition-colors ${
-                      isChecked ? 'border-primary bg-primary/10' : 'bg-background hover:bg-muted/30'
+                    className={`flex items-start gap-2 p-2.5 rounded-xl border text-left transition-all ${
+                      isChecked
+                        ? 'border-primary bg-primary/10 text-primary font-bold shadow-xs'
+                        : 'border-border bg-background hover:bg-muted/40 text-foreground'
                     }`}
                   >
-                    <input type="checkbox" checked={isChecked} readOnly className="mt-0.5 rounded border" />
+                    <input type="checkbox" checked={isChecked} readOnly className="mt-0.5 rounded border-border" />
                     <div>
-                      <span className="font-semibold text-xs text-foreground block">{formatPermissionLabel(perm)}</span>
+                      <span className="font-bold text-xs block">{formatPermissionLabel(perm)}</span>
                       <span className="text-[10px] text-muted-foreground font-mono">{perm}</span>
                     </div>
                   </button>
@@ -339,11 +374,11 @@ export function RolesPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t">
-            <Button type="button" variant="outline" onClick={() => setIsCreateModalOpen(false)}>
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <Button type="button" variant="outline" onClick={() => setIsCreateModalOpen(false)} className="font-bold text-xs">
               Cancel
             </Button>
-            <Button type="submit" disabled={createRole.isPending}>
+            <Button type="submit" disabled={createRole.isPending} className="font-bold text-xs">
               {createRole.isPending ? 'Creating...' : 'Create Role'}
             </Button>
           </div>
@@ -359,12 +394,12 @@ export function RolesPage() {
       >
         <form onSubmit={handleEditSubmit} className="space-y-4 pt-2">
           {errorMsg && (
-            <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600">
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs font-bold text-rose-600 dark:text-rose-400">
               {errorMsg}
             </div>
           )}
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-foreground">
+            <label className="block text-xs font-bold text-foreground">
               Permission Catalog Checklist
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
@@ -375,13 +410,15 @@ export function RolesPage() {
                     type="button"
                     key={perm}
                     onClick={() => togglePermission(perm)}
-                    className={`flex items-start gap-2 p-2.5 rounded-lg border text-left transition-colors ${
-                      isChecked ? 'border-primary bg-primary/10' : 'bg-background hover:bg-muted/30'
+                    className={`flex items-start gap-2 p-2.5 rounded-xl border text-left transition-all ${
+                      isChecked
+                        ? 'border-primary bg-primary/10 text-primary font-bold shadow-xs'
+                        : 'border-border bg-background hover:bg-muted/40 text-foreground'
                     }`}
                   >
-                    <input type="checkbox" checked={isChecked} readOnly className="mt-0.5 rounded border" />
+                    <input type="checkbox" checked={isChecked} readOnly className="mt-0.5 rounded border-border" />
                     <div>
-                      <span className="font-semibold text-xs text-foreground block">{formatPermissionLabel(perm)}</span>
+                      <span className="font-bold text-xs block">{formatPermissionLabel(perm)}</span>
                       <span className="text-[10px] text-muted-foreground font-mono">{perm}</span>
                     </div>
                   </button>
@@ -390,11 +427,11 @@ export function RolesPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t">
-            <Button type="button" variant="outline" onClick={() => setEditingRole(null)}>
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <Button type="button" variant="outline" onClick={() => setEditingRole(null)} className="font-bold text-xs">
               Cancel
             </Button>
-            <Button type="submit" disabled={updateRolePermissions.isPending}>
+            <Button type="submit" disabled={updateRolePermissions.isPending} className="font-bold text-xs">
               {updateRolePermissions.isPending ? 'Saving...' : 'Save Permissions'}
             </Button>
           </div>
@@ -403,3 +440,4 @@ export function RolesPage() {
     </div>
   );
 }
+

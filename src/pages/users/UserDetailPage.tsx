@@ -13,7 +13,6 @@ import {
   Calendar,
   Layers,
   Receipt,
-  CreditCard,
   ChevronRight,
 } from 'lucide-react';
 import {

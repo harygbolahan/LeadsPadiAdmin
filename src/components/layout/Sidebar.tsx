@@ -7,10 +7,6 @@ import {
   Layers,
   Users,
   Wallet,
-  Receipt,
-  RotateCcw,
-  Tags,
-  Percent,
   CreditCard,
   Landmark,
   Link2,
@@ -58,14 +54,14 @@ const NAV_GROUPS: NavGroup[] = [
       { label: 'Users', to: '/admin/users', icon: Users, permission: 'users.view' },
       { label: 'Wallet Fundings', to: '/admin/wallet-fundings', icon: Wallet, permission: 'wallets.view' },
       // { label: 'Withdrawals Queue', to: '/admin/withdrawals', icon: Receipt, permission: 'withdrawals.review' },
-      { label: 'Refund Requests', to: '/admin/refund-requests', icon: RotateCcw, permission: 'wallets.view' },
+      // { label: 'Refund Requests', to: '/admin/refund-requests', icon: RotateCcw, permission: 'wallets.view' },
     ],
   },
   {
     groupName: 'Marketing & Rates',
     items: [
       // { label: 'Coupons', to: '/admin/coupons', icon: Tags, permission: 'coupons.manage' },
-      { label: 'Fees & Tax Settings', to: '/admin/settings/fees-tax', icon: Percent, permission: 'settings.manage' },
+      // { label: 'Fees & Tax Settings', to: '/admin/settings/fees-tax', icon: Percent, permission: 'settings.manage' },
       { label: 'Payment Providers', to: '/admin/settings/payment-providers', icon: CreditCard, permission: 'settings.manage' },
       { label: 'Platform Treasury', to: '/admin/platform-treasury', icon: Landmark, permission: 'wallets.view' },
       { label: 'TaskFarm Integration', to: '/admin/settings/integration-connection', icon: Link2, permission: 'settings.manage' },
@@ -179,17 +175,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
         ))}
       </div>
 
-      {/* Footer — version + live indicator */}
-      <div className="border-t border-white/7 px-5 py-4 flex items-center justify-between">
-        <span className="text-[11px] text-white/30 font-medium">v1.0.0</span>
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-          </span>
-          Live
-        </span>
-      </div>
+     
     </div>
   );
 

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   TrendingUp,
   Users,
@@ -14,6 +13,8 @@ import {
   RotateCcw,
   AlertTriangle,
   Calendar,
+  Layers,
+  Activity
 } from 'lucide-react';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { useDashboardSummary, useDashboardQueues, useRevenueByCampaignType } from '@/hooks/api/useDashboard';
@@ -29,44 +30,28 @@ interface KpiCardProps {
   value: string | number;
   sub: string;
   icon: React.ElementType;
-  iconBg: string;
-  iconColor: string;
-  hero?: boolean;
 }
 
-function KpiCard({ label, value, sub, icon: Icon, iconBg, iconColor, hero }: KpiCardProps) {
+function KpiCard({ label, value, sub, icon: Icon }: KpiCardProps) {
   return (
-    <motion.div
-      variants={{
-        hidden: { opacity: 0, y: 16 },
-        show: { opacity: 1, y: 0, transition: { type: 'spring' as const, stiffness: 260, damping: 20 } },
-      }}
-      whileHover={{ y: -2, transition: { duration: 0.15 } }}
-      className={
-        hero
-          ? 'rounded-2xl bg-gradient-to-br from-[#5C4FCB] to-[#3D31A8] text-white p-5 shadow-card-lg flex flex-col gap-3 cursor-default'
-          : 'rounded-2xl bg-card border border-border p-5 shadow-card hover:shadow-card-hover transition-shadow duration-200 flex flex-col gap-3 cursor-default'
-      }
-    >
+    <div className="rounded-xl bg-card border border-border p-5 flex flex-col justify-between gap-3 shadow-xs">
       <div className="flex items-center justify-between">
-        <span className={`text-xs font-semibold uppercase tracking-wider ${hero ? 'text-white/70' : 'text-muted-foreground'}`}>
+        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {label}
         </span>
-        <span
-          className={`flex h-9 w-9 items-center justify-center rounded-xl ${hero ? 'bg-white/15' : iconBg}`}
-        >
-          <Icon className={`h-4 w-4 ${hero ? 'text-white' : iconColor}`} />
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-muted-foreground shrink-0">
+          <Icon className="h-4.5 w-4.5" />
         </span>
       </div>
       <div>
-        <div className={`text-2xl font-extrabold tracking-tight ${hero ? 'text-white' : 'text-foreground'}`}>
+        <div className="text-2xl font-bold tracking-tight text-foreground">
           {value}
         </div>
-        <p className={`text-[11px] mt-1 font-medium ${hero ? 'text-white/60' : 'text-muted-foreground'}`}>
+        <p className="text-xs text-muted-foreground font-medium mt-1">
           {sub}
         </p>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -120,161 +105,141 @@ export function DashboardPage() {
     {
       label: 'Completed Units',
       value: (summary?.completed_units ?? 0).toLocaleString(),
-      sub: 'In selected range',
+      sub: 'Actions in selected range',
       icon: TrendingUp,
-      iconBg: 'bg-primary/10',
-      iconColor: 'text-primary',
-      hero: true,
     },
     {
       label: 'Total Spend',
       value: formatNaira(summary?.spend_cents),
       sub: 'Active campaign burn',
       icon: DollarSign,
-      iconBg: 'bg-emerald-500/10',
-      iconColor: 'text-emerald-600',
     },
     {
       label: 'Active Advertisers',
       value: summary?.active_advertisers ?? 0,
-      sub: 'Verified corporate orgs',
+      sub: 'Verified corporate accounts',
       icon: Building2,
-      iconBg: 'bg-violet-500/10',
-      iconColor: 'text-violet-600',
     },
     {
       label: 'New Advertisers',
       value: `+${summary?.new_advertisers ?? 0}`,
       sub: 'Joined in selected range',
       icon: Users,
-      iconBg: 'bg-cyan-500/10',
-      iconColor: 'text-cyan-600',
     },
     {
       label: 'Platform Fee Revenue',
       value: formatNaira(summary?.fee_revenue_cents),
-      sub: 'In selected range',
+      sub: 'Net platform margin',
       icon: Receipt,
-      iconBg: 'bg-teal-500/10',
-      iconColor: 'text-teal-600',
     },
     {
       label: 'Tax Revenue (VAT)',
       value: formatNaira(summary?.tax_revenue_cents),
-      sub: 'In selected range',
+      sub: 'Collected tax liabilities',
       icon: Receipt,
-      iconBg: 'bg-sky-500/10',
-      iconColor: 'text-sky-600',
     },
     {
       label: 'Funding Volume',
       value: formatNaira(summary?.funding_volume_cents),
       sub: 'Bank wire inflows',
       icon: ArrowUpRight,
-      iconBg: 'bg-blue-500/10',
-      iconColor: 'text-blue-600',
     },
     {
       label: 'Withdrawal Volume',
       value: formatNaira(summary?.withdrawal_volume_cents),
-      sub: 'Approved payouts',
+      sub: 'Approved advertiser payouts',
       icon: RotateCcw,
-      iconBg: 'bg-amber-500/10',
-      iconColor: 'text-amber-600',
     },
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* ── Page Header ── */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Executive Dashboard
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Real-time platform KPIs, financials & operational queues.
+          <p className="text-xs text-muted-foreground font-medium mt-0.5">
+            Real-time platform metrics, financials, and operational queues.
           </p>
         </div>
 
         {/* Date Range Picker */}
-        <div className="flex items-center gap-2 rounded-xl border border-border bg-card shadow-card px-4 py-2.5 self-start">
-          <Calendar className="h-4 w-4 text-primary shrink-0" />
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 shrink-0">
+          <Calendar className="h-4 w-4 text-muted-foreground shrink-0" />
           <input
             type="date"
             value={fromDate}
             onChange={(e) => handleDateChange(e.target.value, toDate)}
-            className="bg-transparent text-xs font-medium text-foreground focus:outline-none cursor-pointer"
+            className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer"
           />
-          <span className="text-xs text-muted-foreground">–</span>
+          <span className="text-xs text-muted-foreground font-bold">–</span>
           <input
             type="date"
             value={toDate}
             onChange={(e) => handleDateChange(fromDate, e.target.value)}
-            className="bg-transparent text-xs font-medium text-foreground focus:outline-none cursor-pointer"
+            className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer"
           />
         </div>
       </div>
 
       {/* Date error */}
       {dateError && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/8 p-4 text-xs font-semibold text-rose-600 dark:text-rose-400">
+        <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs font-semibold text-destructive">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{dateError}</span>
         </div>
       )}
 
-      {/* ── KPI Cards ── */}
-      <motion.div
-        variants={{ hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } }}
-        initial="hidden"
-        animate="show"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
-      >
+      {/* ── KPI Grid ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {kpiCards.map((card) => (
           <KpiCard key={card.label} {...card} />
         ))}
-      </motion.div>
+      </div>
 
-      {/* ── Revenue by Campaign Type ── */}
-      <div className="space-y-4">
+      {/* ── Revenue by Campaign Type Table ── */}
+      <div className="space-y-3">
         <div>
-          <h2 className="text-lg font-bold text-foreground">Revenue by Campaign Type</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Advertiser revenue vs. fulfillment partner payout for delivered units, by campaign type, in the selected range.
+          <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+            <Layers className="w-4 h-4 text-primary" /> Revenue by Campaign Type
+          </h2>
+          <p className="text-xs text-muted-foreground font-medium mt-0.5">
+            Advertiser gross burn vs. partner fulfillment cost and margin by service type.
           </p>
         </div>
 
-        <div className="rounded-2xl bg-card border border-border shadow-card overflow-hidden">
+        <div className="rounded-xl bg-card border border-border shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-border bg-muted/30">
-                  <th className="text-left font-semibold text-muted-foreground uppercase tracking-wide px-5 py-3">Campaign Type</th>
-                  <th className="text-right font-semibold text-muted-foreground uppercase tracking-wide px-5 py-3">Revenue</th>
-                  <th className="text-right font-semibold text-muted-foreground uppercase tracking-wide px-5 py-3">Fulfillment Cost</th>
-                  <th className="text-right font-semibold text-muted-foreground uppercase tracking-wide px-5 py-3">Margin</th>
+                <tr className="border-b border-border bg-muted/50 text-muted-foreground uppercase font-bold text-[10px] tracking-wider">
+                  <th className="text-left px-5 py-3">Campaign Service Type</th>
+                  <th className="text-right px-5 py-3">Gross Revenue</th>
+                  <th className="text-right px-5 py-3">Fulfillment Cost</th>
+                  <th className="text-right px-5 py-3">Net Margin</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-border">
                 {(revenueByType?.by_campaign_type ?? []).length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-5 py-8 text-center text-muted-foreground italic">
-                      No revenue recorded for campaign types in the selected range.
+                    <td colSpan={4} className="px-5 py-8 text-center text-muted-foreground italic font-medium">
+                      No revenue recorded for campaign types in the selected date range.
                     </td>
                   </tr>
                 ) : (
                   revenueByType!.by_campaign_type.map((row) => (
                     <tr
                       key={row.campaign_type_id}
-                      className="border-b border-border last:border-b-0 hover:bg-muted/20 transition-colors"
+                      className="hover:bg-muted/30 transition-colors"
                     >
                       <td className="px-5 py-3 font-semibold text-foreground">{row.display_name}</td>
-                      <td className="px-5 py-3 text-right font-mono font-bold text-foreground">{formatNaira(row.revenue_cents)}</td>
-                      <td className="px-5 py-3 text-right font-mono font-bold text-foreground">{formatNaira(row.fulfillment_cost_cents)}</td>
+                      <td className="px-5 py-3 text-right font-mono font-semibold text-foreground">{formatNaira(row.revenue_cents)}</td>
+                      <td className="px-5 py-3 text-right font-mono text-semibold text-muted-foreground">{formatNaira(row.fulfillment_cost_cents)}</td>
                       <td
                         className={`px-5 py-3 text-right font-mono font-bold ${
-                          row.margin_cents < 0 ? 'text-rose-600' : 'text-emerald-600'
+                          row.margin_cents < 0 ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400'
                         }`}
                       >
                         {formatNaira(row.margin_cents)}
@@ -285,17 +250,17 @@ export function DashboardPage() {
               </tbody>
               {revenueByType && (
                 <tfoot>
-                  <tr className="bg-muted/30 border-t-2 border-border">
-                    <td className="px-5 py-3 font-bold text-foreground">Total</td>
-                    <td className="px-5 py-3 text-right font-mono font-extrabold text-foreground">
+                  <tr className="bg-muted/60 font-bold border-t-2 border-border text-foreground">
+                    <td className="px-5 py-3 font-bold uppercase text-xs">Total Summary</td>
+                    <td className="px-5 py-3 text-right font-mono font-bold">
                       {formatNaira(revenueByType.total_revenue_cents)}
                     </td>
-                    <td className="px-5 py-3 text-right font-mono font-extrabold text-foreground">
+                    <td className="px-5 py-3 text-right font-mono font-bold text-muted-foreground">
                       {formatNaira(revenueByType.total_fulfillment_cost_cents)}
                     </td>
                     <td
-                      className={`px-5 py-3 text-right font-mono font-extrabold ${
-                        revenueByType.total_margin_cents < 0 ? 'text-rose-600' : 'text-emerald-600'
+                      className={`px-5 py-3 text-right font-mono font-bold ${
+                        revenueByType.total_margin_cents < 0 ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400'
                       }`}
                     >
                       {formatNaira(revenueByType.total_margin_cents)}
@@ -309,23 +274,23 @@ export function DashboardPage() {
       </div>
 
       {/* ── Operational Attention Queues ── */}
-      <div className="space-y-4">
+      <div className="space-y-3">
         <div>
-          <h2 className="text-lg font-bold text-foreground">Operational Attention Queues</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Permission-gated work streams requiring admin moderation or review.
+          <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+            <Activity className="w-4 h-4 text-primary" /> Operational Action Queues
+          </h2>
+          <p className="text-xs text-muted-foreground font-medium mt-0.5">
+            Work streams requiring admin approval or action.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Queue 1 — Pending Campaigns */}
           {canViewCampaigns && (
             <QueueCard
               icon={Megaphone}
-              iconBg="bg-amber-500/10"
-              iconColor="text-amber-600"
-              title="Pending Campaigns"
-              subtitle="Sorted oldest first"
+              title="Pending Campaign Review"
+              subtitle="Queued campaigns requiring moderation approval"
               badge={<Badge variant="warning">{queues?.pending_campaigns?.count ?? 0} Pending</Badge>}
               viewAllTo="/admin/campaigns?status=pending_review"
               viewAllLabel="View all pending campaigns"
@@ -335,15 +300,15 @@ export function DashboardPage() {
                 <Link
                   key={campaign.uuid}
                   to={`/admin/campaigns/${campaign.uuid}`}
-                  className="flex items-center justify-between p-3 rounded-xl border border-border hover:bg-muted/40 transition-colors text-xs"
+                  className="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-muted/50 transition-colors text-xs group"
                 >
                   <div className="truncate pr-2">
-                    <span className="font-semibold text-foreground block truncate">{campaign.name}</span>
+                    <span className="font-semibold text-foreground block truncate group-hover:text-primary transition-colors">{campaign.name}</span>
                     <span className="text-muted-foreground text-[11px]">
-                      User #{campaign.user_id} · {formatDate(campaign.created_at)}
+                      User #{campaign.user_id} · Created {formatDate(campaign.created_at)}
                     </span>
                   </div>
-                  <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  <ArrowUpRight className="h-4 w-4 text-muted-foreground shrink-0" />
                 </Link>
               ))}
             </QueueCard>
@@ -353,10 +318,8 @@ export function DashboardPage() {
           {canViewCampaigns && (
             <QueueCard
               icon={ShieldAlert}
-              iconBg="bg-rose-500/10"
-              iconColor="text-rose-600"
-              title="Sync-Failed Campaigns"
-              subtitle="Integration push failure alerts"
+              title="Sync-Failed Dispatch Alerts"
+              subtitle="Integration push failures"
               badge={<Badge variant="destructive">{queues?.sync_failed_campaigns?.count ?? 0} Failed</Badge>}
               viewAllTo="/admin/campaigns/sync-failed"
               viewAllLabel="View all sync failures"
@@ -366,13 +329,13 @@ export function DashboardPage() {
                 <Link
                   key={campaign.uuid}
                   to={`/admin/campaigns/${campaign.uuid}`}
-                  className="flex items-center justify-between p-3 rounded-xl border border-rose-500/20 bg-rose-500/5 hover:bg-rose-500/10 transition-colors text-xs"
+                  className="flex items-center justify-between p-3 rounded-lg border border-destructive/20 bg-destructive/5 hover:bg-destructive/10 transition-colors text-xs"
                 >
                   <div className="truncate pr-2">
                     <span className="font-semibold text-foreground block truncate">{campaign.name}</span>
                     <span className="text-muted-foreground text-[11px]">User #{campaign.user_id}</span>
                   </div>
-                  <Badge variant="destructive">Retry</Badge>
+                  <Badge variant="destructive">Retry Push</Badge>
                 </Link>
               ))}
             </QueueCard>
@@ -382,10 +345,8 @@ export function DashboardPage() {
           {canReviewWithdrawals && (
             <QueueCard
               icon={Receipt}
-              iconBg="bg-sky-500/10"
-              iconColor="text-sky-600"
-              title="Pending Withdrawals"
-              subtitle="Payout authorization stream"
+              title="Pending Withdrawals & Refunds"
+              subtitle="Advertiser payout authorization stream"
               badge={<Badge variant="info">{queues?.pending_withdrawals?.count ?? 0} Awaiting</Badge>}
               viewAllTo="/admin/withdrawals"
               viewAllLabel="View all withdrawals"
@@ -394,7 +355,7 @@ export function DashboardPage() {
               {pendingWithdrawals.map((withdrawal) => (
                 <div
                   key={withdrawal.uuid}
-                  className="flex items-center justify-between p-3 rounded-xl border border-border bg-transparent text-xs"
+                  className="flex items-center justify-between p-3 rounded-lg border border-border bg-background text-xs"
                 >
                   <div>
                     <span className="font-semibold text-foreground block">Wallet #{withdrawal.wallet_id}</span>
@@ -410,23 +371,21 @@ export function DashboardPage() {
           {canManageSupport && (
             <QueueCard
               icon={LifeBuoy}
-              iconBg="bg-emerald-500/10"
-              iconColor="text-emerald-600"
               title="Open Support Tickets"
-              subtitle="Unresolved advertiser tickets"
+              subtitle="Unresolved advertiser support requests"
               badge={<Badge variant="success">{queues?.open_support_tickets?.count ?? 0} Open</Badge>}
               viewAllTo="/admin/support-tickets"
               viewAllLabel="View all support tickets"
-              empty="All support tickets resolved!"
+              empty="All support tickets resolved."
             >
               {openTickets.map((ticket) => (
                 <Link
                   key={ticket.uuid}
                   to={`/admin/support-tickets/${ticket.uuid}`}
-                  className="flex items-center justify-between p-3 rounded-xl border border-border hover:bg-muted/40 transition-colors text-xs"
+                  className="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-muted/50 transition-colors text-xs group"
                 >
                   <div className="truncate pr-2">
-                    <span className="font-semibold text-foreground block truncate">{ticket.subject}</span>
+                    <span className="font-semibold text-foreground block truncate group-hover:text-primary transition-colors">{ticket.subject}</span>
                     <span className="text-muted-foreground text-[11px]">User #{ticket.opened_by_user_id}</span>
                   </div>
                   <Badge variant={ticket.priority === 'urgent' ? 'destructive' : 'warning'}>
@@ -448,8 +407,6 @@ export function DashboardPage() {
 
 interface QueueCardProps {
   icon: React.ElementType;
-  iconBg: string;
-  iconColor: string;
   title: string;
   subtitle: string;
   badge: React.ReactNode;
@@ -461,8 +418,6 @@ interface QueueCardProps {
 
 function QueueCard({
   icon: Icon,
-  iconBg,
-  iconColor,
   title,
   subtitle,
   badge,
@@ -476,32 +431,32 @@ function QueueCard({
     : Boolean(children);
 
   return (
-    <div className="rounded-2xl bg-card border border-border shadow-card flex flex-col">
+    <div className="rounded-xl bg-card border border-border shadow-xs flex flex-col">
       {/* Card header */}
-      <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+      <div className="flex items-center justify-between px-4 py-3.5 border-b border-border">
         <div className="flex items-center gap-3">
-          <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${iconBg}`}>
-            <Icon className={`h-4.5 w-4.5 ${iconColor}`} />
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground shrink-0">
+            <Icon className="h-4 w-4" />
           </span>
           <div>
-            <h3 className="text-sm font-bold text-foreground">{title}</h3>
-            <p className="text-[11px] text-muted-foreground">{subtitle}</p>
+            <h3 className="text-xs font-bold text-foreground">{title}</h3>
+            <p className="text-[11px] text-muted-foreground font-medium">{subtitle}</p>
           </div>
         </div>
         {badge}
       </div>
 
       {/* Items */}
-      <div className="flex-1 px-5 py-4 space-y-2">
+      <div className="flex-1 px-4 py-3 space-y-2">
         {hasItems ? (
           children
         ) : (
-          <p className="text-xs text-muted-foreground italic py-6 text-center">{empty}</p>
+          <p className="text-xs text-muted-foreground italic py-4 text-center font-medium">{empty}</p>
         )}
       </div>
 
       {/* Footer link */}
-      <div className="px-5 pb-4 pt-2 border-t border-border">
+      <div className="px-4 pb-3 pt-2 border-t border-border">
         <Link
           to={viewAllTo}
           className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"

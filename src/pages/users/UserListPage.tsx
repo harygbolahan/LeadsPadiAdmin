@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Users as UsersIcon, Search, Eye, UserCheck, UserX, FileText, Wallet } from 'lucide-react';
+import { Users as UsersIcon, Search, Eye, UserCheck, UserX, FileText } from 'lucide-react';
 import { useUsers } from '@/hooks/api/useUsers';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
@@ -122,27 +122,30 @@ export function UserListPage() {
           </div>
 
           {/* Filter Pills */}
-          {/* <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
             <div className="flex items-center rounded-xl bg-muted/60 p-1 text-xs">
               <button
+                type="button"
                 onClick={() => setBillingFilter('all')}
-                className={`px-3 py-1 rounded-lg font-medium transition-all ${
+                className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
                   billingFilter === 'all' ? 'bg-background text-foreground font-semibold shadow-xs' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 All Billing
               </button>
               <button
+                type="button"
                 onClick={() => setBillingFilter('wallet')}
-                className={`px-3 py-1 rounded-lg font-medium transition-all ${
+                className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
                   billingFilter === 'wallet' ? 'bg-background text-foreground font-semibold shadow-xs' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 Prepaid Wallet
               </button>
               <button
+                type="button"
                 onClick={() => setBillingFilter('invoice')}
-                className={`px-3 py-1 rounded-lg font-medium transition-all ${
+                className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
                   billingFilter === 'invoice' ? 'bg-background text-foreground font-semibold shadow-xs' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -152,31 +155,34 @@ export function UserListPage() {
 
             <div className="flex items-center rounded-xl bg-muted/60 p-1 text-xs">
               <button
+                type="button"
                 onClick={() => setStatusFilter('all')}
-                className={`px-3 py-1 rounded-lg font-medium transition-all ${
+                className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
                   statusFilter === 'all' ? 'bg-background text-foreground font-semibold shadow-xs' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 All Status
               </button>
               <button
+                type="button"
                 onClick={() => setStatusFilter('active')}
-                className={`px-3 py-1 rounded-lg font-medium transition-all ${
+                className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
                   statusFilter === 'active' ? 'bg-background text-foreground font-semibold shadow-xs' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 Active
               </button>
               <button
+                type="button"
                 onClick={() => setStatusFilter('suspended')}
-                className={`px-3 py-1 rounded-lg font-medium transition-all ${
+                className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
                   statusFilter === 'suspended' ? 'bg-background text-foreground font-semibold shadow-xs' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 Suspended
               </button>
             </div>
-          </div> */}
+          </div>
         </div>
 
         {searchTooShort && (
