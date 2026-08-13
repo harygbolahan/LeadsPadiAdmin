@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { AppLayout } from '@/components/layout/AppLayout';
+import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
 import { useAuthStore } from '@/stores/authStore';
 
 // Auth Pages
@@ -36,6 +37,7 @@ import { TicketDetailPage } from '@/pages/support/TicketDetailPage';
 import { AuditLogsPage } from '@/pages/audit/AuditLogsPage';
 import { RolesPage } from '@/pages/roles/RolesPage';
 import { PlatformSettingsPage } from '@/pages/settings/PlatformSettingsPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -52,59 +54,63 @@ export function App() {
   }, []);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          {/* Auth Routes */}
-          <Route path="/admin/login" element={<LoginPage />} />
-          <Route path="/admin/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/admin/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/admin/two-factor-setup" element={<TwoFactorSetupPage />} />
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <Routes>
+            {/* Auth Routes */}
+            <Route path="/admin/login" element={<LoginPage />} />
+            <Route path="/admin/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/admin/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/admin/two-factor-setup" element={<TwoFactorSetupPage />} />
 
-          {/* Protected Admin Console Routes */}
-          <Route element={<AppLayout />}>
-            <Route path="/admin/dashboard" element={<DashboardPage />} />
-            <Route path="/admin/profile" element={<ProfilePage />} />
+            {/* Protected Admin Console Routes */}
+            <Route element={<AppLayout />}>
+              <Route path="/admin/dashboard" element={<DashboardPage />} />
+              <Route path="/admin/profile" element={<ProfilePage />} />
 
-            {/* Campaign Moderation */}
-            <Route path="/admin/campaigns" element={<CampaignListPage />} />
-            <Route path="/admin/campaigns/:uuid" element={<CampaignDetailPage />} />
-            <Route path="/admin/campaigns/sync-failed" element={<SyncFailedPage />} />
-            <Route path="/admin/campaign-types" element={<CampaignTypesPage />} />
-            <Route path="/admin/campaign-types/new" element={<CampaignTypeFormPage />} />
-            <Route path="/admin/campaign-types/:id/edit" element={<CampaignTypeFormPage />} />
+              {/* Campaign Moderation */}
+              <Route path="/admin/campaigns" element={<CampaignListPage />} />
+              <Route path="/admin/campaigns/:uuid" element={<CampaignDetailPage />} />
+              <Route path="/admin/campaigns/sync-failed" element={<SyncFailedPage />} />
+              <Route path="/admin/campaign-types" element={<CampaignTypesPage />} />
+              <Route path="/admin/campaign-types/new" element={<CampaignTypeFormPage />} />
+              <Route path="/admin/campaign-types/:id/edit" element={<CampaignTypeFormPage />} />
 
-            {/* Advertisers & Wallets */}
-            <Route path="/admin/users" element={<UserListPage />} />
-            <Route path="/admin/users/:id" element={<UserDetailPage />} />
-            <Route path="/admin/wallets/:id" element={<WalletDetailPage />} />
-            <Route path="/admin/wallet-fundings" element={<WalletFundingsPage />} />
-            <Route path="/admin/withdrawals" element={<WithdrawalsPage />} />
-            <Route path="/admin/refund-requests" element={<RefundRequestsPage />} />
+              {/* Advertisers & Wallets */}
+              <Route path="/admin/users" element={<UserListPage />} />
+              <Route path="/admin/users/:id" element={<UserDetailPage />} />
+              <Route path="/admin/wallets/:id" element={<WalletDetailPage />} />
+              <Route path="/admin/wallet-fundings" element={<WalletFundingsPage />} />
+              <Route path="/admin/withdrawals" element={<WithdrawalsPage />} />
+              <Route path="/admin/refund-requests" element={<RefundRequestsPage />} />
 
-            {/* Marketing, Rates, Reports */}
-            <Route path="/admin/settings/fees-tax" element={<FeesAndTaxPage />} />
-            <Route path="/admin/settings/payment-providers" element={<PaymentProvidersPage />} />
-            <Route path="/admin/platform-treasury" element={<PlatformTreasuryPage />} />
-            <Route path="/admin/settings/integration-connection" element={<IntegrationConnectionPage />} />
-            <Route path="/admin/coupons" element={<CouponsPage />} />
-            <Route path="/admin/reports" element={<ReportsPage />} />
+              {/* Marketing, Rates, Reports */}
+              <Route path="/admin/settings/fees-tax" element={<FeesAndTaxPage />} />
+              <Route path="/admin/settings/payment-providers" element={<PaymentProvidersPage />} />
+              <Route path="/admin/platform-treasury" element={<PlatformTreasuryPage />} />
+              <Route path="/admin/settings/integration-connection" element={<IntegrationConnectionPage />} />
+              <Route path="/admin/coupons" element={<CouponsPage />} />
+              <Route path="/admin/reports" element={<ReportsPage />} />
 
-            {/* Support & Administration */}
-            <Route path="/admin/support-tickets" element={<TicketListPage />} />
-            <Route path="/admin/support-tickets/:id" element={<TicketDetailPage />} />
-            <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
-            <Route path="/admin/roles" element={<RolesPage />} />
-            <Route path="/admin/settings" element={<PlatformSettingsPage />} />
-          </Route>
+              {/* Support & Administration */}
+              <Route path="/admin/support-tickets" element={<TicketListPage />} />
+              <Route path="/admin/support-tickets/:id" element={<TicketDetailPage />} />
+              <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
+              <Route path="/admin/roles" element={<RolesPage />} />
+              <Route path="/admin/settings" element={<PlatformSettingsPage />} />
+            </Route>
 
-          {/* Root Redirects */}
-          <Route path="/" element={<Navigate to="/admin/dashboard" replace />} />
-          <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
-          <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </QueryClientProvider>
+            {/* Root Redirects */}
+            <Route path="/" element={<Navigate to="/admin/dashboard" replace />} />
+            <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+
+            {/* 404 Fallback */}
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </BrowserRouter>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
 

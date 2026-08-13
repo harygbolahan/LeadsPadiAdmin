@@ -71,3 +71,30 @@ export function useDashboardQueues() {
     queryFn: async () => (await apiClient.get<ApiEnvelope<DashboardQueues>>('/dashboard/queues')).data,
   });
 }
+
+export interface RevenueByCampaignTypeRow {
+  campaign_type_id: string;
+  display_name: string;
+  revenue_cents: number;
+  fulfillment_cost_cents: number;
+  margin_cents: number;
+}
+
+export interface RevenueByCampaignType {
+  by_campaign_type: RevenueByCampaignTypeRow[];
+  total_revenue_cents: number;
+  total_fulfillment_cost_cents: number;
+  total_margin_cents: number;
+}
+
+export function useRevenueByCampaignType(from: string, to: string) {
+  return useQuery({
+    queryKey: ['admin-dashboard-revenue-by-campaign-type', from, to],
+    queryFn: async () =>
+      (
+        await apiClient.get<ApiEnvelope<RevenueByCampaignType>>(
+          `/dashboard/revenue-by-campaign-type?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+        )
+      ).data,
+  });
+}

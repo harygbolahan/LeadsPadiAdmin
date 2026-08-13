@@ -27,8 +27,10 @@ export interface CampaignTypePayload {
   requires_asset?: boolean;
   fulfillment_mode?: 'manual_review' | 'auto';
   sort_order?: number;
-  /** TaskFarm's fixed TaskType enum code (uppercase snake_case), e.g. WEBSITE_VISIT. The only integration field ever sent in a PATCH body — the other three are read-only, backend-synced. */
+  /** TaskFarm's fixed TaskType enum code (uppercase snake_case), e.g. WEBSITE_VISIT. */
   integration_task_type?: string | null;
+  /** What CampaignHQ pays the fulfillment partner per unit, in cents. Null lets the partner's own default rate apply. */
+  payout_rate_cents?: number | null;
 }
 
 export function useCreateCampaignType() {

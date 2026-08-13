@@ -16,7 +16,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
-import { useDashboardSummary, useDashboardQueues } from '@/hooks/api/useDashboard';
+import { useDashboardSummary, useDashboardQueues, useRevenueByCampaignType } from '@/hooks/api/useDashboard';
 import { Badge } from '@/components/ui/Badge';
 import { formatNaira, formatDate } from '@/lib/formatters';
 
@@ -105,6 +105,7 @@ export function DashboardPage() {
   const rangeValid = !dateError;
   const { data: summary } = useDashboardSummary(fromDate, rangeValid ? toDate : fromDate);
   const { data: queues } = useDashboardQueues();
+  const { data: revenueByType } = useRevenueByCampaignType(fromDate, rangeValid ? toDate : fromDate);
 
   const canViewCampaigns = useAdminPermission('campaigns.view');
   const canReviewWithdrawals = useAdminPermission('withdrawals.review');
@@ -234,6 +235,78 @@ export function DashboardPage() {
           <KpiCard key={card.label} {...card} />
         ))}
       </motion.div>
+
+      {/* ── Revenue by Campaign Type ── */}
+      <div className="space-y-4">
+        <div>
+          <h2 className="text-lg font-bold text-foreground">Revenue by Campaign Type</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Advertiser revenue vs. fulfillment partner payout for delivered units, by campaign type, in the selected range.
+          </p>
+        </div>
+
+        <div className="rounded-2xl bg-card border border-border shadow-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-border bg-muted/30">
+                  <th className="text-left font-semibold text-muted-foreground uppercase tracking-wide px-5 py-3">Campaign Type</th>
+                  <th className="text-right font-semibold text-muted-foreground uppercase tracking-wide px-5 py-3">Revenue</th>
+                  <th className="text-right font-semibold text-muted-foreground uppercase tracking-wide px-5 py-3">Fulfillment Cost</th>
+                  <th className="text-right font-semibold text-muted-foreground uppercase tracking-wide px-5 py-3">Margin</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(revenueByType?.by_campaign_type ?? []).length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-5 py-8 text-center text-muted-foreground italic">
+                      No revenue recorded for campaign types in the selected range.
+                    </td>
+                  </tr>
+                ) : (
+                  revenueByType!.by_campaign_type.map((row) => (
+                    <tr
+                      key={row.campaign_type_id}
+                      className="border-b border-border last:border-b-0 hover:bg-muted/20 transition-colors"
+                    >
+                      <td className="px-5 py-3 font-semibold text-foreground">{row.display_name}</td>
+                      <td className="px-5 py-3 text-right font-mono font-bold text-foreground">{formatNaira(row.revenue_cents)}</td>
+                      <td className="px-5 py-3 text-right font-mono font-bold text-foreground">{formatNaira(row.fulfillment_cost_cents)}</td>
+                      <td
+                        className={`px-5 py-3 text-right font-mono font-bold ${
+                          row.margin_cents < 0 ? 'text-rose-600' : 'text-emerald-600'
+                        }`}
+                      >
+                        {formatNaira(row.margin_cents)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+              {revenueByType && (
+                <tfoot>
+                  <tr className="bg-muted/30 border-t-2 border-border">
+                    <td className="px-5 py-3 font-bold text-foreground">Total</td>
+                    <td className="px-5 py-3 text-right font-mono font-extrabold text-foreground">
+                      {formatNaira(revenueByType.total_revenue_cents)}
+                    </td>
+                    <td className="px-5 py-3 text-right font-mono font-extrabold text-foreground">
+                      {formatNaira(revenueByType.total_fulfillment_cost_cents)}
+                    </td>
+                    <td
+                      className={`px-5 py-3 text-right font-mono font-extrabold ${
+                        revenueByType.total_margin_cents < 0 ? 'text-rose-600' : 'text-emerald-600'
+                      }`}
+                    >
+                      {formatNaira(revenueByType.total_margin_cents)}
+                    </td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        </div>
+      </div>
 
       {/* ── Operational Attention Queues ── */}
       <div className="space-y-4">

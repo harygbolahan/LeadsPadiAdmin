@@ -102,6 +102,7 @@ export function CampaignTypeFormPage() {
   const [pricePer1000Major, setPricePer1000Major] = useState<number | ''>('');
   const [minPriceMajor, setMinPriceMajor] = useState(150);
   const [maxPriceMajor, setMaxPriceMajor] = useState(1000);
+  const [payoutRateMajor, setPayoutRateMajor] = useState<number | ''>('');
   const [schemaJson, setSchemaJson] = useState(DEFAULT_SCHEMA_JSON);
   const [requiresAsset, setRequiresAsset] = useState(true);
   const [fulfillmentMode, setFulfillmentMode] = useState<'manual_review' | 'auto'>('manual_review');
@@ -123,6 +124,7 @@ export function CampaignTypeFormPage() {
       setPricePer1000Major(existing.price_per_1000_cents != null ? centsToMajor(existing.price_per_1000_cents) : '');
       setMinPriceMajor(centsToMajor(existing.min_unit_price_cents));
       setMaxPriceMajor(centsToMajor(existing.max_unit_price_cents));
+      setPayoutRateMajor(existing.payout_rate_cents != null ? centsToMajor(existing.payout_rate_cents) : '');
       setSchemaJson(existing.required_fields_schema ? JSON.stringify(existing.required_fields_schema, null, 2) : DEFAULT_SCHEMA_JSON);
       setRequiresAsset(existing.requires_asset);
       setFulfillmentMode(existing.fulfillment_mode);
@@ -167,6 +169,7 @@ export function CampaignTypeFormPage() {
       price_per_1000_cents: pricePer1000Major === '' ? null : majorToCents(pricePer1000Major as number),
       min_unit_price_cents: majorToCents(minPriceMajor),
       max_unit_price_cents: majorToCents(maxPriceMajor),
+      payout_rate_cents: payoutRateMajor === '' ? null : majorToCents(payoutRateMajor as number),
       required_fields_schema: schema, requires_asset: requiresAsset,
       fulfillment_mode: fulfillmentMode, sort_order: Number(sortOrder),
     };
@@ -425,31 +428,34 @@ export function CampaignTypeFormPage() {
             </span>
           </SectionLabel>
 
-          {isEditing && existing && (existing.integration_task_type || existing.integration_category_uuid || existing.payout_rate_cents !== null) ? (
+          {isEditing && existing && (existing.integration_task_type || existing.integration_category_uuid) ? (
             <div className="space-y-2 pt-1">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 Auto-mapped to TaskFarm — read-only
               </p>
               <ReadOnlyRow label="TaskFarm Task Type" value={existing.integration_task_type ?? 'Not yet mapped'} />
               <ReadOnlyRow label="TaskFarm Category UUID" value={existing.integration_category_uuid ?? 'Not yet synced'} />
-              <ReadOnlyRow
-                label="Synced Payout Rate"
-                value={
-                  existing.payout_rate_cents !== null
-                    ? `${formatNaira(existing.payout_rate_cents)} (last synced: ${
-                        existing.payout_rate_synced_at ? new Date(existing.payout_rate_synced_at).toLocaleString() : 'unknown'
-                      })`
-                    : 'Not yet synced'
-                }
-              />
             </div>
           ) : (
             <p className="text-[11px] text-muted-foreground">
               {isEditing
                 ? "Not yet mapped — TaskFarm auto-provisions a matching task type the first time a campaign of this type is pushed, or an admin can create one manually on TaskFarm using this type's slug (uppercased) as the code."
-                : 'The TaskFarm task type, category, and payout rate are mapped automatically the first time a campaign of this type syncs — nothing to configure here.'}
+                : 'The TaskFarm task type and category are mapped automatically the first time a campaign of this type syncs — nothing to configure here.'}
             </p>
           )}
+
+          <Field
+            label="Fulfillment Payout Rate (₦)"
+            hint="What we pay the fulfillment partner per unit — leave blank to accept their default rate."
+          >
+            <input
+              type="number" step="1"
+              value={payoutRateMajor}
+              onChange={(e) => setPayoutRateMajor(e.target.value === '' ? '' : Number(e.target.value))}
+              placeholder="Leave blank for partner default"
+              className={MONO_INPUT}
+            />
+          </Field>
         </div>
 
         {/* ── Submit bar ── */}

@@ -188,9 +188,9 @@ export interface CampaignType {
   integration_task_type: string | null;
   /** Read-only — auto-synced hourly from TaskFarm's category catalog. Never sent in a PATCH body. */
   integration_category_uuid: string | null;
-  /** Read-only — auto-synced hourly, TaskFarm's cost (in cents) to fulfill one unit. Never sent in a PATCH body. */
+  /** Admin-editable — cents CampaignHQ pays the fulfillment partner per unit. Null means the partner's own default rate applies. */
   payout_rate_cents: number | null;
-  /** Read-only — ISO8601 timestamp of the last successful sync. Never sent in a PATCH body. */
+  /** Vestigial — no longer updated now that payout_rate_cents is admin-editable directly. Do not surface as an active "last synced" status. */
   payout_rate_synced_at: string | null;
 }
 
