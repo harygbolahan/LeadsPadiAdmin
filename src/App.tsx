@@ -20,6 +20,9 @@ import { CampaignDetailPage } from '@/pages/campaigns/CampaignDetailPage';
 import { SyncFailedPage } from '@/pages/campaigns/SyncFailedPage';
 import { CampaignTypesPage } from '@/pages/campaigns/CampaignTypesPage';
 import { CampaignTypeFormPage } from '@/pages/campaigns/CampaignTypeFormPage';
+import { TutorialsPage } from '@/pages/tutorials/TutorialsPage';
+import { TutorialFormPage } from '@/pages/tutorials/TutorialFormPage';
+import { ReferralsPage } from '@/pages/referrals/ReferralsPage';
 import { UserListPage } from '@/pages/users/UserListPage';
 import { UserDetailPage } from '@/pages/users/UserDetailPage';
 import { WalletDetailPage } from '@/pages/wallets/WalletDetailPage';
@@ -28,7 +31,6 @@ import { WithdrawalsPage } from '@/pages/wallets/WithdrawalsPage';
 import { RefundRequestsPage } from '@/pages/wallets/RefundRequestsPage';
 import { FeesAndTaxPage } from '@/pages/settings/FeesAndTaxPage';
 import { PaymentProvidersPage } from '@/pages/settings/PaymentProvidersPage';
-import { PlatformTreasuryPage } from '@/pages/settings/PlatformTreasuryPage';
 import { IntegrationConnectionPage } from '@/pages/settings/IntegrationConnectionPage';
 import { CouponsPage } from '@/pages/coupons/CouponsPage';
 import { ReportsPage } from '@/pages/reports/ReportsPage';
@@ -76,6 +78,10 @@ export function App() {
               <Route path="/admin/campaign-types" element={<CampaignTypesPage />} />
               <Route path="/admin/campaign-types/new" element={<CampaignTypeFormPage />} />
               <Route path="/admin/campaign-types/:id/edit" element={<CampaignTypeFormPage />} />
+              <Route path="/admin/tutorials" element={<TutorialsPage />} />
+              <Route path="/admin/tutorials/new" element={<TutorialFormPage />} />
+              <Route path="/admin/tutorials/:id/edit" element={<TutorialFormPage />} />
+              <Route path="/admin/referrals" element={<ReferralsPage />} />
 
               {/* Advertisers & Wallets */}
               <Route path="/admin/users" element={<UserListPage />} />
@@ -88,7 +94,6 @@ export function App() {
               {/* Marketing, Rates, Reports */}
               <Route path="/admin/settings/fees-tax" element={<FeesAndTaxPage />} />
               <Route path="/admin/settings/payment-providers" element={<PaymentProvidersPage />} />
-              <Route path="/admin/platform-treasury" element={<PlatformTreasuryPage />} />
               <Route path="/admin/settings/integration-connection" element={<IntegrationConnectionPage />} />
               <Route path="/admin/coupons" element={<CouponsPage />} />
               <Route path="/admin/reports" element={<ReportsPage />} />

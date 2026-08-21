@@ -11,7 +11,9 @@ export type Permission =
   | 'roles.manage'
   | 'support.manage'
   | 'audit_logs.view'
-  | 'reports.view';
+  | 'reports.view'
+  | 'tutorials.manage'
+  | 'referrals.manage';
 
 export const ALL_PERMISSIONS: { key: Permission; label: string; description: string }[] = [
   { key: 'campaigns.view', label: 'View Campaigns', description: 'Can view campaigns and assets' },
@@ -27,6 +29,8 @@ export const ALL_PERMISSIONS: { key: Permission; label: string; description: str
   { key: 'support.manage', label: 'Manage Support', description: 'Can handle support tickets and reply' },
   { key: 'audit_logs.view', label: 'View Audit Logs', description: 'Can view system audit trails and state diffs' },
   { key: 'reports.view', label: 'View Reports', description: 'Can view financial revenue & reconciliation reports' },
+  { key: 'tutorials.manage', label: 'Manage Tutorials', description: 'Can create, edit, and delete user-facing tutorial content' },
+  { key: 'referrals.manage', label: 'Manage Referrals', description: 'Can view referral activity and approve/reject payout requests' },
 ];
 
 export interface Role {
@@ -194,6 +198,39 @@ export interface CampaignType {
   payout_rate_synced_at: string | null;
 }
 
+export interface Tutorial {
+  id: string;
+  title: string;
+  slug: string;
+  content_type: 'video' | 'image' | 'text';
+  media_url: string | null;
+  body: string | null;
+  sort_order: number;
+  is_enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReferralCommission {
+  id: string;
+  source_type: 'first_funding' | 'recurring_funding';
+  amount_cents: number;
+  status: 'pending' | 'claimed' | 'paid';
+  referred_user?: { name: string; username: string } | null;
+  referrer?: { name: string; username: string; email: string } | null;
+  created_at: string;
+}
+
+export interface ReferralPayoutRequest {
+  id: string;
+  amount_cents: number;
+  status: 'pending' | 'approved' | 'rejected';
+  rejected_reason: string | null;
+  user?: { name: string; username: string; email: string } | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
 /** Curated shape nested inside a Campaign — distinct from CampaignAssetReviewResult, the raw dump the review endpoint itself returns. */
 export interface CampaignAsset {
   id: string;
@@ -259,28 +296,6 @@ export interface WalletTransaction {
   event_reference: string;
   campaign_id: string | null;
   notes: string | null;
-  created_at: string;
-}
-
-/**
- * The company's own balance for paying fulfillment partners like TaskFarm —
- * distinct from any advertiser's Wallet. Singleton resource, no id/uuid.
- */
-export interface PlatformTreasury {
-  balance_cents: number;
-  lifetime_funded_cents: number;
-  lifetime_paid_out_cents: number;
-}
-
-export interface PlatformTreasuryTransaction {
-  uuid: string;
-  type: 'fund' | 'payout';
-  amount_cents: number;
-  balance_after_cents: number;
-  event_reference: string;
-  reference_type: string | null;
-  reference_id: string | null;
-  reason: string | null;
   created_at: string;
 }
 

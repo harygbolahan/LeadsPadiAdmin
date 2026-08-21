@@ -69,6 +69,14 @@ export function useEnableCampaignType() {
   });
 }
 
+export function useDeleteCampaignType() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiClient.delete(`/campaign-types/${id}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] }),
+  });
+}
+
 // ---- Moderation Queue (campaigns.view) ----
 
 export interface CampaignListParams {

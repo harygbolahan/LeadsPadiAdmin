@@ -4,6 +4,7 @@ import {
   Plus,
   Edit2,
   Power,
+  Trash2,
   CheckCircle,
   XCircle,
   Zap,
@@ -14,6 +15,7 @@ import {
   useCampaignTypes,
   useDisableCampaignType,
   useEnableCampaignType,
+  useDeleteCampaignType,
 } from '@/hooks/api/useCampaigns';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
@@ -26,7 +28,14 @@ export function CampaignTypesPage() {
   const { data: campaignTypes = [], isLoading } = useCampaignTypes();
   const disableCampaignType = useDisableCampaignType();
   const enableCampaignType = useEnableCampaignType();
+  const deleteCampaignType = useDeleteCampaignType();
   const canManage = useAdminPermission('settings.manage');
+
+  const handleDelete = (id: string, name: string) => {
+    if (window.confirm(`Delete "${name}"? This can't be undone from the admin console.`)) {
+      deleteCampaignType.mutate(id);
+    }
+  };
 
   const enabledCount   = campaignTypes.filter((t) => t.is_enabled).length;
   const autoCount      = campaignTypes.filter((t) => t.fulfillment_mode === 'auto').length;
@@ -230,6 +239,14 @@ export function CampaignTypesPage() {
                             <Power className="h-3.5 w-3.5" />
                           </button>
                         )}
+                        <button
+                          disabled={deleteCampaignType.isPending}
+                          onClick={(e) => { e.stopPropagation(); handleDelete(t.id, t.display_name); }}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
+                          title="Delete"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </TableCell>
                   )}

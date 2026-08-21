@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Settings, Save, Check, AlertTriangle, RotateCcw, ShieldCheck, SlidersHorizontal, Gauge } from 'lucide-react';
+import { Settings, Save, Check, AlertTriangle, RotateCcw, ShieldCheck, SlidersHorizontal, Gauge, Share2 } from 'lucide-react';
 import { usePlatformSettings, useUpdatePlatformSettings, type SettingDefinition } from '@/hooks/api/useSettings';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
@@ -53,6 +53,21 @@ const SETTING_SECTIONS: { id: string; title: string; blurb: string; icon: typeof
       'support_reopen_window_days',
       'low_balance_threshold_cents',
       'max_integration_sync_retry_rounds',
+    ],
+  },
+  {
+    id: 'referrals',
+    title: 'Referral Program',
+    blurb: 'Reward users for bringing in new advertisers. Both bonuses are computed off a wallet funding deposit, so a percentage always has a real amount to apply to.',
+    icon: Share2,
+    keys: [
+      'referral_program_enabled',
+      'referral_first_funding_bonus_enabled',
+      'referral_first_funding_bonus_type',
+      'referral_first_funding_bonus_value',
+      'referral_recurring_commission_enabled',
+      'referral_recurring_commission_type',
+      'referral_recurring_commission_value',
     ],
   },
 ];
@@ -113,6 +128,34 @@ const SETTING_METADATA: Record<string, SettingMeta> = {
     title: 'Max Integration Sync Retries',
     description: 'How many times a failed campaign sync to the Integration Service is retried before it stays failed.',
     unit: 'retries',
+  },
+  referral_program_enabled: {
+    title: 'Enable Referral Program',
+    description: 'Master switch. When off, no referral commission accrues even if the bonus types below are individually enabled.',
+  },
+  referral_first_funding_bonus_enabled: {
+    title: 'First-Funding Bonus',
+    description: "Pays the referrer once, when their referred user's first wallet deposit is confirmed.",
+  },
+  referral_first_funding_bonus_type: {
+    title: 'First-Funding Bonus Type',
+    description: 'Flat = a fixed cents amount. Percentage = a share of the first deposit.',
+  },
+  referral_first_funding_bonus_value: {
+    title: 'First-Funding Bonus Value',
+    description: 'Flat type: value is cents. Percentage type: value is basis points (1000 = 10.00%) of the deposit.',
+  },
+  referral_recurring_commission_enabled: {
+    title: 'Recurring Funding Commission',
+    description: "Pays the referrer on every confirmed deposit their referred user makes after the first.",
+  },
+  referral_recurring_commission_type: {
+    title: 'Recurring Commission Type',
+    description: 'Flat = a fixed cents amount per deposit. Percentage = a share of each deposit.',
+  },
+  referral_recurring_commission_value: {
+    title: 'Recurring Commission Value',
+    description: 'Flat type: value is cents. Percentage type: value is basis points (1000 = 10.00%) of each deposit.',
   },
 };
 

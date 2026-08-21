@@ -8,7 +8,6 @@ import {
   Users,
   Wallet,
   CreditCard,
-  Landmark,
   Link2,
   BarChart3,
   LifeBuoy,
@@ -16,6 +15,8 @@ import {
   ShieldCheck,
   Settings,
   ShieldAlert,
+  GraduationCap,
+  Share2,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -53,6 +54,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Users', to: '/admin/users', icon: Users, permission: 'users.view' },
       { label: 'Wallet Fundings', to: '/admin/wallet-fundings', icon: Wallet, permission: 'wallets.view' },
+      { label: 'Referrals', to: '/admin/referrals', icon: Share2, permission: 'referrals.manage' },
       // { label: 'Withdrawals Queue', to: '/admin/withdrawals', icon: Receipt, permission: 'withdrawals.review' },
       // { label: 'Refund Requests', to: '/admin/refund-requests', icon: RotateCcw, permission: 'wallets.view' },
     ],
@@ -63,8 +65,8 @@ const NAV_GROUPS: NavGroup[] = [
       // { label: 'Coupons', to: '/admin/coupons', icon: Tags, permission: 'coupons.manage' },
       // { label: 'Fees & Tax Settings', to: '/admin/settings/fees-tax', icon: Percent, permission: 'settings.manage' },
       { label: 'Payment Providers', to: '/admin/settings/payment-providers', icon: CreditCard, permission: 'settings.manage' },
-      { label: 'Platform Treasury', to: '/admin/platform-treasury', icon: Landmark, permission: 'wallets.view' },
       { label: 'TaskFarm Integration', to: '/admin/settings/integration-connection', icon: Link2, permission: 'settings.manage' },
+      { label: 'Tutorials', to: '/admin/tutorials', icon: GraduationCap, permission: 'tutorials.manage' },
     ],
   },
   {
