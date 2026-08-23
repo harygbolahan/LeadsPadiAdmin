@@ -1,6 +1,67 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, type ApiEnvelope, type ApiListEnvelope } from '@/lib/apiClient';
-import type { Campaign, CampaignAssetReviewResult, CampaignFieldsSchema, CampaignType } from '@/types/admin';
+import type { Campaign, CampaignAssetReviewResult, CampaignType, Platform } from '@/types/admin';
+
+// ---- Platforms (settings.manage) — CampaignHQ owns this catalog; every
+// write pushes to TaskFarm instantly (see PlatformService on the backend). ----
+
+export function usePlatforms() {
+  return useQuery({
+    queryKey: ['admin-platforms'],
+    queryFn: async () => (await apiClient.get<ApiEnvelope<Platform[]>>('/platforms')).data,
+  });
+}
+
+export interface PlatformPayload {
+  name: string;
+  slug: string;
+  icon?: string | null;
+  sort_order?: number;
+}
+
+export function useCreatePlatform() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: PlatformPayload) =>
+      apiClient.post<ApiEnvelope<Platform>>('/platforms', payload).then((r) => r.data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-platforms'] }),
+  });
+}
+
+export function useUpdatePlatform() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Partial<PlatformPayload> }) =>
+      apiClient.patch<ApiEnvelope<Platform>>(`/platforms/${id}`, payload).then((r) => r.data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-platforms'] }),
+  });
+}
+
+export function useDisablePlatform() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiClient.post<ApiEnvelope<Platform>>(`/platforms/${id}/disable`).then((r) => r.data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-platforms'] }),
+  });
+}
+
+export function useEnablePlatform() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiClient.post<ApiEnvelope<Platform>>(`/platforms/${id}/enable`).then((r) => r.data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-platforms'] }),
+  });
+}
+
+export function useDeletePlatform() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiClient.delete(`/platforms/${id}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-platforms'] }),
+  });
+}
 
 // ---- Campaign Types (settings.manage) ----
 
@@ -13,22 +74,16 @@ export function useCampaignTypes() {
 
 export interface CampaignTypePayload {
   slug: string;
-  platform: string;
+  platform_id: string;
   action: string;
   display_name: string;
   description?: string | null;
   icon?: string | null;
   unit_label: string;
   default_unit_price_cents: number;
-  price_per_1000_cents?: number | null;
-  min_unit_price_cents: number;
-  max_unit_price_cents: number;
-  required_fields_schema?: CampaignFieldsSchema | null;
   requires_asset?: boolean;
   fulfillment_mode?: 'manual_review' | 'auto';
   sort_order?: number;
-  /** TaskFarm's fixed TaskType enum code (uppercase snake_case), e.g. WEBSITE_VISIT. */
-  integration_task_type?: string | null;
   /** What CampaignHQ pays the fulfillment partner per unit, in cents. Null lets the partner's own default rate apply. */
   payout_rate_cents?: number | null;
 }

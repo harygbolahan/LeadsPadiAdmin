@@ -151,50 +151,39 @@ export type CampaignStatus =
   | 'cancelled'
   | 'sync_failed';
 
-/** Only these five primitive types are accepted by the admin-side schema validator — notably no `array`, see campaigns.md's known gap. */
-export interface CampaignFieldSchema {
-  type: 'string' | 'integer' | 'number' | 'boolean' | 'url';
-  format?: string;
-  description?: string;
-  enum?: (string | number)[];
-  minLength?: number;
-  maxLength?: number;
-  pattern?: string;
-  minimum?: number;
-  maximum?: number;
-}
-
-export interface CampaignFieldsSchema {
-  type: 'object';
-  required?: string[];
-  properties: Record<string, CampaignFieldSchema>;
+export interface Platform {
+  id: string;
+  name: string;
+  slug: string;
+  icon: string | null;
+  sort_order: number;
+  is_enabled: boolean;
+  /** Read-only — TaskFarm's TaskCategory.uuid, set the instant this Platform is pushed. */
+  integration_category_uuid: string | null;
 }
 
 export interface CampaignType {
   id: string;
   slug: string;
-  platform: string;
+  platform_id: string;
+  platform: Platform | null;
   action: string;
   display_name: string;
   description: string | null;
   icon: string | null;
   unit_label: string;
   default_unit_price_cents: number;
-  price_per_1000_cents: number | null;
-  min_unit_price_cents: number;
-  max_unit_price_cents: number;
-  required_fields_schema: CampaignFieldsSchema | null;
   requires_asset: boolean;
   is_enabled: boolean;
   fulfillment_mode: 'manual_review' | 'auto';
   sort_order: number;
-  /** Admin-editable — TaskFarm's fixed TaskType enum code (uppercase snake_case), e.g. WEBSITE_VISIT. */
+  /** Read-only — set the instant this CampaignType is pushed to TaskFarm. */
   integration_task_type: string | null;
-  /** Read-only — auto-synced hourly from TaskFarm's category catalog. Never sent in a PATCH body. */
+  /** Read-only — set the instant this CampaignType is pushed to TaskFarm. */
   integration_category_uuid: string | null;
   /** Admin-editable — cents CampaignHQ pays the fulfillment partner per unit. Null means the partner's own default rate applies. */
   payout_rate_cents: number | null;
-  /** Vestigial — no longer updated now that payout_rate_cents is admin-editable directly. Do not surface as an active "last synced" status. */
+  /** Timestamp of the last successful push to TaskFarm. */
   payout_rate_synced_at: string | null;
 }
 
@@ -417,6 +406,38 @@ export interface UpdateIntegrationConnectionPayload {
   };
 }
 
+/**
+ * Singleton — Pusher (live chat) + support-bot LLM credentials, replacing
+ * the `PUSHER_APP_*`/`GROQ_API_KEY`/`GEMINI_API_KEY` env vars. The three
+ * Pusher identifiers (app id, app key, cluster) aren't security-sensitive —
+ * the app key and cluster are already shipped to every browser via the
+ * advertiser/admin frontends' own Pusher client config — so the API returns
+ * them in full; only the app secret and the two LLM keys are write-only.
+ */
+export interface SupportChatCredentials {
+  pusher_app_id: string | null;
+  pusher_app_key: string | null;
+  pusher_app_cluster: string | null;
+  pusher_app_secret_configured: boolean;
+  groq_api_key_configured: boolean;
+  gemini_api_key_configured: boolean;
+  /** Which keys currently have a DB override (vs falling back to .env). */
+  secrets_configured: string[];
+  updated_at: string | null;
+}
+
+export interface UpdateSupportChatCredentialsPayload {
+  /** Merged over existing secrets server-side — omit a key to leave it untouched, send '' to clear it. */
+  secrets: {
+    pusher_app_id?: string;
+    pusher_app_key?: string;
+    pusher_app_secret?: string;
+    pusher_app_cluster?: string;
+    groq_api_key?: string;
+    gemini_api_key?: string;
+  };
+}
+
 export type CouponType = 'percentage_discount' | 'percentage_bonus' | 'fixed_bonus';
 
 export interface Coupon {
@@ -462,6 +483,9 @@ export interface ReconciliationReport {
 
 export type TicketStatus = 'open' | 'pending' | 'resolved' | 'closed';
 export type TicketPriority = 'low' | 'normal' | 'high' | 'urgent';
+/** Who's currently responsible for replying — orthogonal to `TicketStatus`. Informational only for admins (the bot never runs on the admin side). */
+export type TicketMode = 'bot' | 'awaiting_human' | 'human';
+export type TicketMessageSenderType = 'advertiser' | 'admin' | 'bot';
 
 export interface TicketPersonRef {
   id: string;
@@ -478,9 +502,14 @@ export interface TicketAdminRef {
 
 export interface TicketMessage {
   id: number;
+  sender_type: TicketMessageSenderType;
   author_user: TicketPersonRef | null;
   author_admin: TicketAdminRef | null;
-  body: string;
+  body: string | null;
+  /** Absolute URL — null unless this message carries an image attachment (png/jpg/jpeg/webp, max 5MB). */
+  attachment_url: string | null;
+  attachment_mime_type: string | null;
+  attachment_original_name: string | null;
   created_at: string;
 }
 
@@ -490,10 +519,15 @@ export interface SupportTicket {
   subject: string;
   priority: TicketPriority;
   status: TicketStatus;
+  mode: TicketMode;
   opened_by: TicketPersonRef;
   assigned_to_admin: TicketAdminRef | null;
+  claimed_at: string | null;
   resolved_at: string | null;
-  /** Empty on the list endpoint — only populated by the assign/status/messages action responses. */
+  last_message_at: string | null;
+  /** Unread count for the viewing side (admin, since this type is only ever used in the admin app). */
+  unread_count: number;
+  /** Empty on the list endpoint — only populated by the show/assign/status/messages action responses. */
   messages: TicketMessage[];
   created_at: string;
   updated_at: string;

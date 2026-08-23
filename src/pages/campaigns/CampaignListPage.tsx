@@ -54,7 +54,7 @@ export function CampaignListPage() {
       (c) =>
         c.name.toLowerCase().includes(q) ||
         c.campaign_type?.display_name?.toLowerCase().includes(q) ||
-        c.campaign_type?.platform?.toLowerCase().includes(q)
+        c.campaign_type?.platform?.name?.toLowerCase().includes(q)
     );
   }, [campaigns, search]);
 
@@ -364,7 +364,7 @@ export function CampaignListPage() {
                         {c.campaign_type?.display_name || 'Standard'}
                       </span>
                       <span className="text-[10px] font-semibold text-primary/80 uppercase tracking-wider">
-                        {c.campaign_type?.platform || 'Multi-platform'}
+                        {c.campaign_type?.platform?.name || 'Multi-platform'}
                       </span>
                     </TableCell>
 

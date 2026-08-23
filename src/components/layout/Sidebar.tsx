@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   GraduationCap,
   Share2,
+  MessageCircle,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -46,6 +47,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Campaign Queue', to: '/admin/campaigns', icon: Megaphone, permission: 'campaigns.view' },
       { label: 'Sync-Failed Queue', to: '/admin/campaigns/sync-failed', icon: ShieldAlert, permission: 'campaigns.view' },
+      { label: 'Platforms', to: '/admin/platforms', icon: Layers, permission: 'settings.manage' },
       { label: 'Campaign Types', to: '/admin/campaign-types', icon: Layers, permission: 'settings.manage' },
     ],
   },
@@ -66,6 +68,7 @@ const NAV_GROUPS: NavGroup[] = [
       // { label: 'Fees & Tax Settings', to: '/admin/settings/fees-tax', icon: Percent, permission: 'settings.manage' },
       { label: 'Payment Providers', to: '/admin/settings/payment-providers', icon: CreditCard, permission: 'settings.manage' },
       { label: 'TaskFarm Integration', to: '/admin/settings/integration-connection', icon: Link2, permission: 'settings.manage' },
+      { label: 'Support Chat Credentials', to: '/admin/settings/support-chat-credentials', icon: MessageCircle, permission: 'settings.manage' },
       { label: 'Tutorials', to: '/admin/tutorials', icon: GraduationCap, permission: 'tutorials.manage' },
     ],
   },

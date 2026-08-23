@@ -300,7 +300,7 @@ export function CampaignDetailPage() {
               <span className="text-xs font-semibold text-foreground">{campaign.campaign_type?.display_name || 'Standard'}</span>
             )},
             { icon: Tag, label: 'Target Platform', content: (
-              <span className="text-xs font-semibold text-foreground capitalize">{campaign.campaign_type?.platform || 'General'}</span>
+              <span className="text-xs font-semibold text-foreground capitalize">{campaign.campaign_type?.platform?.name || 'General'}</span>
             )},
             { icon: TrendingUp, label: 'Units Progress', content: (
               <div className="space-y-1.5">

@@ -19,6 +19,8 @@ import { CampaignListPage } from '@/pages/campaigns/CampaignListPage';
 import { CampaignDetailPage } from '@/pages/campaigns/CampaignDetailPage';
 import { SyncFailedPage } from '@/pages/campaigns/SyncFailedPage';
 import { CampaignTypesPage } from '@/pages/campaigns/CampaignTypesPage';
+import { PlatformsPage } from '@/pages/campaigns/PlatformsPage';
+import { PlatformFormPage } from '@/pages/campaigns/PlatformFormPage';
 import { CampaignTypeFormPage } from '@/pages/campaigns/CampaignTypeFormPage';
 import { TutorialsPage } from '@/pages/tutorials/TutorialsPage';
 import { TutorialFormPage } from '@/pages/tutorials/TutorialFormPage';
@@ -32,6 +34,7 @@ import { RefundRequestsPage } from '@/pages/wallets/RefundRequestsPage';
 import { FeesAndTaxPage } from '@/pages/settings/FeesAndTaxPage';
 import { PaymentProvidersPage } from '@/pages/settings/PaymentProvidersPage';
 import { IntegrationConnectionPage } from '@/pages/settings/IntegrationConnectionPage';
+import { SupportChatCredentialsPage } from '@/pages/settings/SupportChatCredentialsPage';
 import { CouponsPage } from '@/pages/coupons/CouponsPage';
 import { ReportsPage } from '@/pages/reports/ReportsPage';
 import { TicketListPage } from '@/pages/support/TicketListPage';
@@ -75,6 +78,9 @@ export function App() {
               <Route path="/admin/campaigns" element={<CampaignListPage />} />
               <Route path="/admin/campaigns/:uuid" element={<CampaignDetailPage />} />
               <Route path="/admin/campaigns/sync-failed" element={<SyncFailedPage />} />
+              <Route path="/admin/platforms" element={<PlatformsPage />} />
+              <Route path="/admin/platforms/new" element={<PlatformFormPage />} />
+              <Route path="/admin/platforms/:id/edit" element={<PlatformFormPage />} />
               <Route path="/admin/campaign-types" element={<CampaignTypesPage />} />
               <Route path="/admin/campaign-types/new" element={<CampaignTypeFormPage />} />
               <Route path="/admin/campaign-types/:id/edit" element={<CampaignTypeFormPage />} />
@@ -95,6 +101,7 @@ export function App() {
               <Route path="/admin/settings/fees-tax" element={<FeesAndTaxPage />} />
               <Route path="/admin/settings/payment-providers" element={<PaymentProvidersPage />} />
               <Route path="/admin/settings/integration-connection" element={<IntegrationConnectionPage />} />
+              <Route path="/admin/settings/support-chat-credentials" element={<SupportChatCredentialsPage />} />
               <Route path="/admin/coupons" element={<CouponsPage />} />
               <Route path="/admin/reports" element={<ReportsPage />} />
 

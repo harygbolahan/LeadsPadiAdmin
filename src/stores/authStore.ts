@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { apiClient, getAuthToken, setAuthToken, type ApiEnvelope } from '@/lib/apiClient';
+import { disconnectEchoClient } from '@/lib/echoClient';
 
 export interface AdminUser {
   id: string;
@@ -79,6 +80,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       // best-effort revoke — clear local session regardless of API outcome
     } finally {
       setAuthToken(null);
+      disconnectEchoClient();
       set({ admin: null, isAuthenticated: false, twoFactorSetupRequired: false });
     }
   },

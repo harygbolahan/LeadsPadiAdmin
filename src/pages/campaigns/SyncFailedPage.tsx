@@ -145,7 +145,7 @@ export function SyncFailedPage() {
                       {c.campaign_type?.display_name || 'Standard'}
                     </span>
                     <span className="text-[10px] font-semibold text-primary/80 uppercase tracking-wider">
-                      {c.campaign_type?.platform || 'General'}
+                      {c.campaign_type?.platform?.name || 'General'}
                     </span>
                   </TableCell>
 

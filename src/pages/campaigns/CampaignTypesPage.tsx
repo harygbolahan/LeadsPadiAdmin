@@ -18,6 +18,7 @@ import {
   useDeleteCampaignType,
 } from '@/hooks/api/useCampaigns';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
+import { ApiError } from '@/lib/apiClient';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
@@ -31,15 +32,18 @@ export function CampaignTypesPage() {
   const deleteCampaignType = useDeleteCampaignType();
   const canManage = useAdminPermission('settings.manage');
 
-  const handleDelete = (id: string, name: string) => {
-    if (window.confirm(`Delete "${name}"? This can't be undone from the admin console.`)) {
-      deleteCampaignType.mutate(id);
+  const handleDelete = async (id: string, name: string) => {
+    if (!window.confirm(`Delete "${name}"? This also deletes the matching TaskType on TaskFarm and can't be undone from the admin console.`)) return;
+    try {
+      await deleteCampaignType.mutateAsync(id);
+    } catch (err) {
+      window.alert(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
     }
   };
 
   const enabledCount   = campaignTypes.filter((t) => t.is_enabled).length;
   const autoCount      = campaignTypes.filter((t) => t.fulfillment_mode === 'auto').length;
-  const platformsCount = new Set(campaignTypes.map((t) => t.platform)).size;
+  const platformsCount = new Set(campaignTypes.map((t) => t.platform?.slug)).size;
 
   return (
     <div className="space-y-6">
@@ -52,7 +56,7 @@ export function CampaignTypesPage() {
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">Campaign Types</h1>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Configure platforms, pricing, unit labels, and field schemas for each campaign type.
+              Configure the platform, action, pricing, and payout for each campaign type.
             </p>
           </div>
         </div>
@@ -153,7 +157,7 @@ export function CampaignTypesPage() {
 
                   {/* Platform / Action */}
                   <TableCell className="py-4">
-                    <span className="font-semibold text-xs text-foreground block">{t.platform}</span>
+                    <span className="font-semibold text-xs text-foreground block">{t.platform?.name ?? '—'}</span>
                     <span className="text-[11px] text-muted-foreground">{t.action}</span>
                   </TableCell>
 
@@ -166,18 +170,15 @@ export function CampaignTypesPage() {
 
                   {/* Pricing */}
                   <TableCell className="py-4">
-                    {t.price_per_1000_cents && (
-                      <p className="text-xs font-bold text-foreground font-mono">
-                        {formatNaira(t.price_per_1000_cents)}{' '}
-                        <span className="text-[10px] font-sans font-normal text-muted-foreground">/ 1k</span>
+                    <p className="text-xs font-bold text-foreground font-mono">
+                      {formatNaira(t.default_unit_price_cents)}
+                      <span className="text-[10px] font-sans font-normal text-muted-foreground"> / {t.unit_label}</span>
+                    </p>
+                    {t.payout_rate_cents != null && (
+                      <p className="text-[10px] text-muted-foreground">
+                        Payout: {formatNaira(t.payout_rate_cents)}
                       </p>
                     )}
-                    <p className="text-[11px] font-mono text-muted-foreground">
-                      Default: <strong className="text-foreground">{formatNaira(t.default_unit_price_cents)}</strong>
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">
-                      {formatNaira(t.min_unit_price_cents)} – {formatNaira(t.max_unit_price_cents)}
-                    </p>
                   </TableCell>
 
                   {/* Asset */}

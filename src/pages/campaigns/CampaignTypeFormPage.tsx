@@ -5,16 +5,14 @@ import {
   useCampaignTypes,
   useCreateCampaignType,
   useUpdateCampaignType,
+  usePlatforms,
   type CampaignTypePayload,
 } from '@/hooks/api/useCampaigns';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Button } from '@/components/ui/button';
-import { formatNaira, centsToMajor, majorToCents } from '@/lib/formatters';
+import { formatNaira, majorToCents, centsToMajor } from '@/lib/formatters';
 import { ApiError } from '@/lib/apiClient';
 import type { CampaignType } from '@/types/admin';
-
-const DEFAULT_SCHEMA_JSON =
-  '{\n  "type": "object",\n  "required": [],\n  "properties": {\n    "handle": { "type": "string" }\n  }\n}';
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -43,6 +41,13 @@ function Field({ label, hint, required, children }: { label: string; hint?: stri
       {hint && <p className="text-[11px] text-muted-foreground leading-relaxed">{hint}</p>}
     </div>
   );
+}
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
 }
 
 function ReadOnlyRow({ label, value }: { label: string; value: React.ReactNode }) {
@@ -84,102 +89,79 @@ export function CampaignTypeFormPage() {
   const isEditing = !!id;
 
   const { data: campaignTypes = [] } = useCampaignTypes();
+  const { data: platforms = [] } = usePlatforms();
   const createCampaignType = useCreateCampaignType();
   const updateCampaignType = useUpdateCampaignType();
   const canManage = useAdminPermission('settings.manage');
 
   const existing: CampaignType | undefined = campaignTypes.find((t) => t.id === id);
 
-  // Form state
-  const [slug, setSlug] = useState('');
-  const [platform, setPlatform] = useState('X (Twitter)');
-  const [action, setAction] = useState('Follow Account');
+  // Form state — slug, unit label, icon, and sort order are all
+  // auto-derived (see handleSubmit) rather than shown as inputs: the only
+  // fields an admin needs to think about are display name, platform, and
+  // action.
+  const [platformId, setPlatformId] = useState('');
+  const [action, setAction] = useState('Follow');
   const [displayName, setDisplayName] = useState('');
   const [description, setDescription] = useState('');
-  const [icon, setIcon] = useState('');
-  const [unitLabel, setUnitLabel] = useState('Unit');
-  const [defaultPriceMajor, setDefaultPriceMajor] = useState(250);
-  const [pricePer1000Major, setPricePer1000Major] = useState<number | ''>('');
-  const [minPriceMajor, setMinPriceMajor] = useState(150);
-  const [maxPriceMajor, setMaxPriceMajor] = useState(1000);
+  const [priceMajor, setPriceMajor] = useState(250);
   const [payoutRateMajor, setPayoutRateMajor] = useState<number | ''>('');
-  const [schemaJson, setSchemaJson] = useState(DEFAULT_SCHEMA_JSON);
   const [requiresAsset, setRequiresAsset] = useState(true);
   const [fulfillmentMode, setFulfillmentMode] = useState<'manual_review' | 'auto'>('manual_review');
-  const [sortOrder, setSortOrder] = useState(1);
   const [errorMsg, setErrorMsg] = useState('');
   const [hydrated, setHydrated] = useState(false);
 
   // Hydrate form when editing record becomes available
   useEffect(() => {
     if (isEditing && existing && !hydrated) {
-      setSlug(existing.slug);
-      setPlatform(existing.platform);
+      setPlatformId(existing.platform_id);
       setAction(existing.action);
       setDisplayName(existing.display_name);
       setDescription(existing.description ?? '');
-      setIcon(existing.icon ?? '');
-      setUnitLabel(existing.unit_label);
-      setDefaultPriceMajor(centsToMajor(existing.default_unit_price_cents));
-      setPricePer1000Major(existing.price_per_1000_cents != null ? centsToMajor(existing.price_per_1000_cents) : '');
-      setMinPriceMajor(centsToMajor(existing.min_unit_price_cents));
-      setMaxPriceMajor(centsToMajor(existing.max_unit_price_cents));
+      setPriceMajor(centsToMajor(existing.default_unit_price_cents));
       setPayoutRateMajor(existing.payout_rate_cents != null ? centsToMajor(existing.payout_rate_cents) : '');
-      setSchemaJson(existing.required_fields_schema ? JSON.stringify(existing.required_fields_schema, null, 2) : DEFAULT_SCHEMA_JSON);
       setRequiresAsset(existing.requires_asset);
       setFulfillmentMode(existing.fulfillment_mode);
-      setSortOrder(existing.sort_order);
       setHydrated(true);
     }
     if (!isEditing && !hydrated) {
-      setSortOrder(campaignTypes.length + 1);
+      if (platforms.length > 0) setPlatformId(platforms[0].id);
       setHydrated(true);
     }
-  }, [existing, isEditing, hydrated, campaignTypes.length]);
+  }, [existing, isEditing, hydrated, platforms]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
-    if (!isEditing && !/^[a-z0-9-]+$/.test(slug)) {
-      setErrorMsg('Slug must contain only lower-case letters, digits, and hyphens (e.g. x-follows).');
-      return;
-    }
-    if (maxPriceMajor < minPriceMajor) {
-      setErrorMsg('Maximum unit price must be ≥ minimum unit price.');
-      return;
-    }
-    let schema;
-    try { schema = JSON.parse(schemaJson); }
-    catch { setErrorMsg('Invalid JSON in required_fields_schema editor.'); return; }
-
-    const propTypes: string[] = Object.values(schema?.properties ?? {}).map(
-      (p) => (p as { type?: string })?.type ?? ''
-    );
-    if (propTypes.includes('array')) {
-      setErrorMsg('"array" property type is not supported — the API will error. Use string / integer / number / boolean / url.');
+    if (!platformId) {
+      setErrorMsg('Choose a platform.');
       return;
     }
 
-    const payload: CampaignTypePayload = {
-      slug, platform, action, display_name: displayName,
-      description: description || null, icon: icon || null,
-      unit_label: unitLabel,
-      default_unit_price_cents: majorToCents(defaultPriceMajor),
-      price_per_1000_cents: pricePer1000Major === '' ? null : majorToCents(pricePer1000Major as number),
-      min_unit_price_cents: majorToCents(minPriceMajor),
-      max_unit_price_cents: majorToCents(maxPriceMajor),
+    const shared = {
+      platform_id: platformId, display_name: displayName,
+      description: description || null,
+      default_unit_price_cents: majorToCents(priceMajor),
       payout_rate_cents: payoutRateMajor === '' ? null : majorToCents(payoutRateMajor as number),
-      required_fields_schema: schema, requires_asset: requiresAsset,
-      fulfillment_mode: fulfillmentMode, sort_order: Number(sortOrder),
+      requires_asset: requiresAsset,
+      fulfillment_mode: fulfillmentMode,
     };
 
     try {
       if (isEditing && existing) {
-        const { slug: _s, platform: _p, action: _a, ...updatable } = payload;
-        void _s; void _p; void _a;
-        await updateCampaignType.mutateAsync({ id: existing.id, payload: updatable });
+        // slug, action, unit_label, icon, and sort_order are set once at
+        // creation and never re-derived on edit.
+        await updateCampaignType.mutateAsync({ id: existing.id, payload: shared });
       } else {
+        const payload: CampaignTypePayload = {
+          ...shared,
+          slug: slugify(displayName),
+          action,
+          unit_label: action,
+          icon: null,
+          sort_order: campaignTypes.length + 1,
+        };
         await createCampaignType.mutateAsync(payload);
       }
       navigate('/admin/campaign-types');
@@ -223,7 +205,7 @@ export function CampaignTypeFormPage() {
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
             {isEditing
-              ? 'Update pricing, labels, schema and fulfillment settings.'
+              ? 'Update pricing, labels, and fulfillment settings.'
               : 'Configure a new campaign type for advertisers to use on the platform.'}
           </p>
         </div>
@@ -240,24 +222,28 @@ export function CampaignTypeFormPage() {
 
         {/* ── Identity ── */}
         <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-5">
-          <SectionLabel>Identity {isEditing && '— slug / platform / action are immutable'}</SectionLabel>
+          <SectionLabel>Identity {isEditing && '— action is immutable'}</SectionLabel>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <Field label="Slug" required hint={isEditing ? 'Cannot be changed after creation.' : 'Lowercase letters, digits, hyphens only — e.g. x-follows'}>
-              <input type="text" disabled={isEditing} value={slug}
-                onChange={(e) => setSlug(e.target.value)} placeholder="e.g. x-follows" required className={INPUT} />
-            </Field>
             <Field label="Display Name" required>
               <input type="text" value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)} placeholder="e.g. X (Twitter) Follows" required className={INPUT} />
             </Field>
-            <Field label="Platform" required hint={isEditing ? 'Cannot be changed after creation.' : ''}>
-              <input type="text" disabled={isEditing} value={platform}
-                onChange={(e) => setPlatform(e.target.value)} placeholder="e.g. X (Twitter)" required className={INPUT} />
+            <Field label="Platform" required hint={platforms.length === 0 ? 'Add a platform first.' : ''}>
+              <select value={platformId} onChange={(e) => setPlatformId(e.target.value)} required className={INPUT}>
+                <option value="" disabled>Select a platform…</option>
+                {platforms.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
             </Field>
-            <Field label="Action" required hint={isEditing ? 'Cannot be changed after creation.' : ''}>
+            <Field
+              label="Action"
+              required
+              hint={isEditing ? 'Cannot be changed after creation.' : 'A short word — e.g. Follow, Like, Visit. Also shown to advertisers as the unit label.'}
+            >
               <input type="text" disabled={isEditing} value={action}
-                onChange={(e) => setAction(e.target.value)} placeholder="e.g. Follow Account" required className={INPUT} />
+                onChange={(e) => setAction(e.target.value)} placeholder="e.g. Follow" required className={INPUT} />
             </Field>
           </div>
 
@@ -268,102 +254,27 @@ export function CampaignTypeFormPage() {
           </Field>
         </div>
 
-        {/* ── Labels & Display ── */}
-        <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-5">
-          <SectionLabel>Labels & Display</SectionLabel>
-          <div className="grid grid-cols-3 gap-4">
-            <Field label="Unit Label" required>
-              <input type="text" value={unitLabel} onChange={(e) => setUnitLabel(e.target.value)}
-                placeholder="e.g. Follower" required className={INPUT} />
-            </Field>
-            <Field label="Icon Name">
-              <input type="text" value={icon} onChange={(e) => setIcon(e.target.value)}
-                placeholder="e.g. Twitter" className={INPUT} />
-            </Field>
-            <Field label="Sort Order">
-              <input type="number" value={sortOrder} onChange={(e) => setSortOrder(Number(e.target.value))}
-                className={MONO_INPUT} />
-            </Field>
-          </div>
-        </div>
-
         {/* ── Pricing ── */}
         <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-5">
           <SectionLabel>Pricing <span className="normal-case font-normal text-muted-foreground">(Naira — stored as kobo)</span></SectionLabel>
 
           <Field
-            label="Price per 1,000 Units (₦)"
-            hint="The headline catalog rate shown to advertisers. Auto-fills the Default Unit Price field below."
+            label="Price per Unit (₦)"
+            required
+            hint="What the advertiser pays per unit. Used directly for budget calculations."
           >
-            <input
-              type="number" step="1"
-              value={pricePer1000Major}
-              onChange={(e) => {
-                const val = e.target.value === '' ? '' : Number(e.target.value);
-                setPricePer1000Major(val);
-                if (val !== '') setDefaultPriceMajor(Number(val) / 1000);
-              }}
-              placeholder="e.g. 1000" className={MONO_INPUT}
-            />
+            <input type="number" step="1" value={priceMajor}
+              onChange={(e) => setPriceMajor(Number(e.target.value))} className={MONO_INPUT} />
           </Field>
 
-          <div className="grid grid-cols-3 gap-4">
-            <Field label="Default Unit Price (₦)" hint="Used for budget calculations.">
-              <input type="number" step="1" value={defaultPriceMajor}
-                onChange={(e) => setDefaultPriceMajor(Number(e.target.value))} className={MONO_INPUT} />
-            </Field>
-            <Field label="Min Unit Price (₦)" hint="Advertiser floor price.">
-              <input type="number" step="1" value={minPriceMajor}
-                onChange={(e) => setMinPriceMajor(Number(e.target.value))} className={MONO_INPUT} />
-            </Field>
-            <Field label="Max Unit Price (₦)" hint="Advertiser ceiling price.">
-              <input type="number" step="1" value={maxPriceMajor}
-                onChange={(e) => setMaxPriceMajor(Number(e.target.value))} className={MONO_INPUT} />
-            </Field>
-          </div>
-
-          {/* Live preview */}
-          {(defaultPriceMajor || minPriceMajor || maxPriceMajor) && (
+          {priceMajor > 0 && (
             <div className="flex items-center gap-6 rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs">
               <div className="space-y-0.5">
-                <p className="text-muted-foreground font-medium">Default</p>
-                <p className="font-mono font-bold text-foreground">{formatNaira(majorToCents(defaultPriceMajor))}</p>
+                <p className="text-muted-foreground font-medium">Price</p>
+                <p className="font-mono font-bold text-foreground">{formatNaira(majorToCents(priceMajor))}</p>
               </div>
-              <div className="h-8 w-px bg-border" />
-              <div className="space-y-0.5">
-                <p className="text-muted-foreground font-medium">Range</p>
-                <p className="font-mono font-bold text-foreground">{formatNaira(majorToCents(minPriceMajor))} – {formatNaira(majorToCents(maxPriceMajor))}</p>
-              </div>
-              {pricePer1000Major !== '' && (
-                <>
-                  <div className="h-8 w-px bg-border" />
-                  <div className="space-y-0.5">
-                    <p className="text-muted-foreground font-medium">Per 1,000</p>
-                    <p className="font-mono font-bold text-foreground">{formatNaira(majorToCents(pricePer1000Major as number))}</p>
-                  </div>
-                </>
-              )}
             </div>
           )}
-        </div>
-
-        {/* ── Required Fields Schema ── */}
-        <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-4">
-          <SectionLabel>Required Fields JSON Schema</SectionLabel>
-          <textarea
-            rows={9}
-            value={schemaJson}
-            onChange={(e) => setSchemaJson(e.target.value)}
-            className="w-full rounded-xl border border-border bg-muted/20 p-4 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary resize-none leading-relaxed"
-          />
-          <div className="rounded-xl border border-amber-500/20 bg-amber-500/6 px-4 py-3 text-xs text-amber-700 dark:text-amber-400 flex items-start gap-2">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-            <span>
-              Supported property types:{' '}
-              <code className="font-mono bg-amber-500/10 px-1 rounded">string · integer · number · boolean · url</code>.
-              Using <code className="font-mono bg-amber-500/10 px-1 rounded">array</code> will cause a server error.
-            </span>
-          </div>
         </div>
 
         {/* ── Behaviour ── */}
@@ -431,16 +342,16 @@ export function CampaignTypeFormPage() {
           {isEditing && existing && (existing.integration_task_type || existing.integration_category_uuid) ? (
             <div className="space-y-2 pt-1">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Auto-mapped to TaskFarm — read-only
+                Synced to TaskFarm — read-only
               </p>
-              <ReadOnlyRow label="TaskFarm Task Type" value={existing.integration_task_type ?? 'Not yet mapped'} />
+              <ReadOnlyRow label="TaskFarm Task Type" value={existing.integration_task_type ?? 'Not yet synced'} />
               <ReadOnlyRow label="TaskFarm Category UUID" value={existing.integration_category_uuid ?? 'Not yet synced'} />
             </div>
           ) : (
             <p className="text-[11px] text-muted-foreground">
               {isEditing
-                ? "Not yet mapped — TaskFarm auto-provisions a matching task type the first time a campaign of this type is pushed, or an admin can create one manually on TaskFarm using this type's slug (uppercased) as the code."
-                : 'The TaskFarm task type and category are mapped automatically the first time a campaign of this type syncs — nothing to configure here.'}
+                ? 'Not yet synced — check the Sync Failed screen if this persists after saving.'
+                : 'Saving pushes this type to TaskFarm instantly — nothing to configure on their side.'}
             </p>
           )}
 
