@@ -84,7 +84,7 @@ const SETTING_METADATA: Record<string, SettingMeta> = {
   },
   require_email_verification: {
     title: 'Email Verification Enforcement',
-    description: 'Disabled = never required. Sensitive Actions = only required to do things like launch a campaign. Login = required to sign in at all.',
+    description: 'Disabled = never required. Login = required to sign in at all. ("Sensitive Actions" no longer restricts anything — campaign launch and wallet funding are always allowed regardless of verification.)',
   },
   require_two_factor_admin: {
     title: 'Require Two-Factor for Admins',
