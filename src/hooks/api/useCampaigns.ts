@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, type ApiEnvelope, type ApiListEnvelope } from '@/lib/apiClient';
+import { toast } from '@/components/ui/toast';
+import { getErrorMessage } from '@/lib/errorMessage';
 import type { Campaign, CampaignAssetReviewResult, CampaignType, Platform } from '@/types/admin';
 
 // ---- Platforms (settings.manage) — CampaignHQ owns this catalog; every
@@ -24,7 +26,13 @@ export function useCreatePlatform() {
   return useMutation({
     mutationFn: (payload: PlatformPayload) =>
       apiClient.post<ApiEnvelope<Platform>>('/platforms', payload).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-platforms'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-platforms'] });
+      toast.add({ title: 'Platform created', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to create platform', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -33,7 +41,13 @@ export function useUpdatePlatform() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Partial<PlatformPayload> }) =>
       apiClient.patch<ApiEnvelope<Platform>>(`/platforms/${id}`, payload).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-platforms'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-platforms'] });
+      toast.add({ title: 'Platform updated', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to update platform', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -42,7 +56,13 @@ export function useDisablePlatform() {
   return useMutation({
     mutationFn: (id: string) =>
       apiClient.post<ApiEnvelope<Platform>>(`/platforms/${id}/disable`).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-platforms'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-platforms'] });
+      toast.add({ title: 'Platform disabled', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to disable platform', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -51,7 +71,13 @@ export function useEnablePlatform() {
   return useMutation({
     mutationFn: (id: string) =>
       apiClient.post<ApiEnvelope<Platform>>(`/platforms/${id}/enable`).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-platforms'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-platforms'] });
+      toast.add({ title: 'Platform enabled', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to enable platform', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -59,7 +85,13 @@ export function useDeletePlatform() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiClient.delete(`/platforms/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-platforms'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-platforms'] });
+      toast.add({ title: 'Platform deleted', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to delete platform', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -93,7 +125,13 @@ export function useCreateCampaignType() {
   return useMutation({
     mutationFn: (payload: CampaignTypePayload) =>
       apiClient.post<ApiEnvelope<CampaignType>>('/campaign-types', payload).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] });
+      toast.add({ title: 'Campaign type created', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to create campaign type', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -102,7 +140,13 @@ export function useUpdateCampaignType() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Partial<CampaignTypePayload> }) =>
       apiClient.patch<ApiEnvelope<CampaignType>>(`/campaign-types/${id}`, payload).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] });
+      toast.add({ title: 'Campaign type updated', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to update campaign type', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -111,7 +155,13 @@ export function useDisableCampaignType() {
   return useMutation({
     mutationFn: (id: string) =>
       apiClient.post<ApiEnvelope<CampaignType>>(`/campaign-types/${id}/disable`).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] });
+      toast.add({ title: 'Campaign type disabled', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to disable campaign type', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -120,7 +170,13 @@ export function useEnableCampaignType() {
   return useMutation({
     mutationFn: (id: string) =>
       apiClient.post<ApiEnvelope<CampaignType>>(`/campaign-types/${id}/enable`).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] });
+      toast.add({ title: 'Campaign type enabled', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to enable campaign type', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -128,7 +184,13 @@ export function useDeleteCampaignType() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiClient.delete(`/campaign-types/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-campaign-types'] });
+      toast.add({ title: 'Campaign type deleted', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to delete campaign type', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -184,6 +246,10 @@ export function useApproveCampaign() {
       queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
       queryClient.invalidateQueries({ queryKey: ['admin-campaign-lookup'] });
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-queues'] });
+      toast.add({ title: 'Campaign approved', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to approve campaign', description: getErrorMessage(error), type: 'error' });
     },
   });
 }
@@ -197,6 +263,10 @@ export function useRejectCampaign() {
       queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
       queryClient.invalidateQueries({ queryKey: ['admin-campaign-lookup'] });
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-queues'] });
+      toast.add({ title: 'Campaign rejected', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to reject campaign', description: getErrorMessage(error), type: 'error' });
     },
   });
 }
@@ -208,6 +278,10 @@ export function useCancelCampaign() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
       queryClient.invalidateQueries({ queryKey: ['admin-campaign-lookup'] });
+      toast.add({ title: 'Campaign cancelled', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to cancel campaign', description: getErrorMessage(error), type: 'error' });
     },
   });
 }
@@ -221,9 +295,13 @@ export function useReviewAsset() {
       apiClient
         .post<ApiEnvelope<CampaignAssetReviewResult>>(`/campaign-assets/${assetId}/review`, { status, rejection_reason })
         .then((r) => r.data),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
       queryClient.invalidateQueries({ queryKey: ['admin-campaign-lookup'] });
+      toast.add({ title: variables.status === 'approved' ? 'Asset approved' : 'Asset rejected', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to review asset', description: getErrorMessage(error), type: 'error' });
     },
   });
 }
@@ -247,6 +325,10 @@ export function useRetrySync() {
       queryClient.invalidateQueries({ queryKey: ['admin-campaigns-sync-failed'] });
       queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-queues'] });
+      toast.add({ title: 'Sync retried', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to retry sync', description: getErrorMessage(error), type: 'error' });
     },
   });
 }

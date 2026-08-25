@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
+import { Toaster } from '@/components/ui/toast';
 import { useAuthStore } from '@/stores/authStore';
 
 // Auth Pages
@@ -61,6 +62,7 @@ export function App() {
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
+        <Toaster />
         <BrowserRouter>
           <Routes>
             {/* Auth Routes */}

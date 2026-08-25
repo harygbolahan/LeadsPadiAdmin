@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, type ApiEnvelope, type ApiListEnvelope } from '@/lib/apiClient';
+import { toast } from '@/components/ui/toast';
+import { getErrorMessage } from '@/lib/errorMessage';
 import type { ReferralCommission, ReferralPayoutRequest } from '@/types/admin';
 
 export function useReferralCommissions(cursor?: string) {
@@ -31,6 +33,10 @@ export function useApproveReferralPayout() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-referral-payouts'] });
       queryClient.invalidateQueries({ queryKey: ['admin-referral-commissions'] });
+      toast.add({ title: 'Referral payout approved', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to approve referral payout', description: getErrorMessage(error), type: 'error' });
     },
   });
 }
@@ -43,6 +49,10 @@ export function useRejectReferralPayout() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-referral-payouts'] });
       queryClient.invalidateQueries({ queryKey: ['admin-referral-commissions'] });
+      toast.add({ title: 'Referral payout rejected', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to reject referral payout', description: getErrorMessage(error), type: 'error' });
     },
   });
 }

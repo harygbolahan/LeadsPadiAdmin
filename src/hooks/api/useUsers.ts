@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, type ApiEnvelope, type ApiListEnvelope } from '@/lib/apiClient';
+import { toast } from '@/components/ui/toast';
+import { getErrorMessage } from '@/lib/errorMessage';
 import type { AdminUserDetail, AdminUserActionResult } from '@/types/admin';
 
 export function useUsers(params: { query?: string; page?: number; per_page?: number }) {
@@ -31,6 +33,10 @@ export function useSuspendUser() {
     onSuccess: (_, uuid) => {
       queryClient.invalidateQueries({ queryKey: ['admin-user', uuid] });
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      toast.add({ title: 'User suspended', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to suspend user', description: getErrorMessage(error), type: 'error' });
     },
   });
 }
@@ -43,6 +49,10 @@ export function useUnsuspendUser() {
     onSuccess: (_, uuid) => {
       queryClient.invalidateQueries({ queryKey: ['admin-user', uuid] });
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      toast.add({ title: 'User unsuspended', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to unsuspend user', description: getErrorMessage(error), type: 'error' });
     },
   });
 }
@@ -57,6 +67,10 @@ export function useUpdateBillingMode() {
     onSuccess: (_, { uuid }) => {
       queryClient.invalidateQueries({ queryKey: ['admin-user', uuid] });
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      toast.add({ title: 'Billing mode updated', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to update billing mode', description: getErrorMessage(error), type: 'error' });
     },
   });
 }
@@ -71,6 +85,10 @@ export function useUpdateCreditLimit() {
     onSuccess: (_, { uuid }) => {
       queryClient.invalidateQueries({ queryKey: ['admin-user', uuid] });
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      toast.add({ title: 'Credit limit updated', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to update credit limit', description: getErrorMessage(error), type: 'error' });
     },
   });
 }

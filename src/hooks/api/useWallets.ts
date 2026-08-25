@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, type ApiEnvelope, type ApiListEnvelope } from '@/lib/apiClient';
+import { toast } from '@/components/ui/toast';
+import { getErrorMessage } from '@/lib/errorMessage';
 import type {
   Coupon,
   CouponType,
@@ -47,6 +49,10 @@ export function useFundWalletByEmail() {
       queryClient.invalidateQueries({ queryKey: ['admin-wallet'] });
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
       queryClient.invalidateQueries({ queryKey: ['admin-user'] });
+      toast.add({ title: 'Wallet funded', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to fund wallet', description: getErrorMessage(error), type: 'error' });
     },
   });
 }
@@ -56,11 +62,15 @@ export function useAdjustWallet() {
   return useMutation({
     mutationFn: ({ uuid, amount_cents, is_credit, reason }: { uuid: string; amount_cents: number; is_credit: boolean; reason: string }) =>
       apiClient.post<ApiEnvelope<Wallet>>(`/wallets/${uuid}/adjust`, { amount_cents, is_credit, reason }).then((r) => r.data),
-    onSuccess: (_, { uuid }) => {
+    onSuccess: (_, { uuid, is_credit }) => {
       queryClient.invalidateQueries({ queryKey: ['admin-wallet', uuid] });
       queryClient.invalidateQueries({ queryKey: ['admin-wallet-transactions', uuid] });
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
       queryClient.invalidateQueries({ queryKey: ['admin-user'] });
+      toast.add({ title: is_credit ? 'Wallet credited' : 'Wallet debited', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to adjust wallet', description: getErrorMessage(error), type: 'error' });
     },
   });
 }
@@ -69,7 +79,13 @@ export function useFreezeWallet() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (uuid: string) => apiClient.post<ApiEnvelope<{ is_frozen: boolean }>>(`/wallets/${uuid}/freeze`).then((r) => r.data),
-    onSuccess: (_, uuid) => queryClient.invalidateQueries({ queryKey: ['admin-wallet', uuid] }),
+    onSuccess: (_, uuid) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-wallet', uuid] });
+      toast.add({ title: 'Wallet frozen', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to freeze wallet', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -77,7 +93,13 @@ export function useUnfreezeWallet() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (uuid: string) => apiClient.post<ApiEnvelope<{ is_frozen: boolean }>>(`/wallets/${uuid}/unfreeze`).then((r) => r.data),
-    onSuccess: (_, uuid) => queryClient.invalidateQueries({ queryKey: ['admin-wallet', uuid] }),
+    onSuccess: (_, uuid) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-wallet', uuid] });
+      toast.add({ title: 'Wallet unfrozen', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to unfreeze wallet', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -90,6 +112,10 @@ export function useConfirmFunding() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-wallet'] });
       queryClient.invalidateQueries({ queryKey: ['admin-refund-requests'] });
+      toast.add({ title: 'Funding confirmed', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to confirm funding', description: getErrorMessage(error), type: 'error' });
     },
   });
 }
@@ -98,7 +124,13 @@ export function useRejectFunding() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (uuid: string) => apiClient.post<ApiEnvelope<WalletFunding>>(`/wallet-fundings/${uuid}/reject`).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-wallet'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-wallet'] });
+      toast.add({ title: 'Funding rejected', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to reject funding', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -121,7 +153,13 @@ export function useApproveWithdrawal() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (uuid: string) => apiClient.post<ApiEnvelope<Withdrawal>>(`/withdrawals/${uuid}/approve`).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-withdrawals'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-withdrawals'] });
+      toast.add({ title: 'Withdrawal approved', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to approve withdrawal', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -129,7 +167,13 @@ export function useRejectWithdrawal() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (uuid: string) => apiClient.post<ApiEnvelope<Withdrawal>>(`/withdrawals/${uuid}/reject`).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-withdrawals'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-withdrawals'] });
+      toast.add({ title: 'Withdrawal rejected', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to reject withdrawal', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -137,7 +181,13 @@ export function useMarkWithdrawalPaid() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (uuid: string) => apiClient.post<ApiEnvelope<Withdrawal>>(`/withdrawals/${uuid}/mark-paid`).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-withdrawals'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-withdrawals'] });
+      toast.add({ title: 'Withdrawal marked as paid', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to mark withdrawal as paid', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -170,7 +220,13 @@ export function useUpdateFeeComponent() {
   return useMutation({
     mutationFn: ({ code, rate_value, is_enabled }: { code: string; rate_value?: number; is_enabled?: boolean }) =>
       apiClient.patch<ApiEnvelope<FeeComponent>>(`/platform-fee-components/${code}`, { rate_value, is_enabled }).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-fee-components'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-fee-components'] });
+      toast.add({ title: 'Fee component updated', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to update fee component', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -186,7 +242,13 @@ export function useUpdateTaxSetting() {
   return useMutation({
     mutationFn: (payload: Partial<TaxSetting>) =>
       apiClient.patch<ApiEnvelope<Partial<TaxSetting>>>('/settings/tax', payload).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-tax-setting'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-tax-setting'] });
+      toast.add({ title: 'Tax setting updated', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to update tax setting', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -204,7 +266,13 @@ export function useUpdatePaymentProvider() {
   return useMutation({
     mutationFn: ({ code, ...payload }: UpdatePaymentProviderPayload & { code: string }) =>
       apiClient.patch<ApiEnvelope<PaymentProviderAdmin>>(`/payment-providers/${code}`, payload).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-payment-providers'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-payment-providers'] });
+      toast.add({ title: 'Payment provider updated', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to update payment provider', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -260,7 +328,13 @@ export function useCreateCoupon() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateCouponPayload) => apiClient.post<ApiEnvelope<Coupon>>('/coupons', payload).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-coupons'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-coupons'] });
+      toast.add({ title: 'Coupon created', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to create coupon', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -269,7 +343,13 @@ export function useUpdateCoupon() {
   return useMutation({
     mutationFn: ({ uuid, ...payload }: { uuid: string; is_enabled?: boolean; expires_at?: string | null; max_redemptions?: number }) =>
       apiClient.patch<ApiEnvelope<Coupon>>(`/coupons/${uuid}`, payload).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-coupons'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-coupons'] });
+      toast.add({ title: 'Coupon updated', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to update coupon', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -277,7 +357,13 @@ export function useDeleteCoupon() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (uuid: string) => apiClient.delete<void>(`/coupons/${uuid}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-coupons'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-coupons'] });
+      toast.add({ title: 'Coupon deleted', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to delete coupon', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, type ApiEnvelope } from '@/lib/apiClient';
+import { toast } from '@/components/ui/toast';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 export interface SettingDefinition {
   type: 'bool' | 'int' | 'numeric' | 'string' | 'enum';
@@ -26,6 +28,12 @@ export function useUpdatePlatformSettings() {
   return useMutation({
     mutationFn: (settings: Record<string, unknown>) =>
       apiClient.patch<ApiEnvelope<Record<string, unknown>>>('/settings', { settings }).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-settings'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-settings'] });
+      toast.add({ title: 'Settings updated', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to update settings', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }

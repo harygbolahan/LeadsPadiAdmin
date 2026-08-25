@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, type ApiEnvelope } from '@/lib/apiClient';
+import { toast } from '@/components/ui/toast';
+import { getErrorMessage } from '@/lib/errorMessage';
 import type { IntegrationConnection, UpdateIntegrationConnectionPayload } from '@/types/admin';
 
 // ---- Integration Connection (settings.manage) ----
@@ -24,6 +26,12 @@ export function useUpdateIntegrationConnection() {
   return useMutation({
     mutationFn: (payload: UpdateIntegrationConnectionPayload) =>
       apiClient.patch<ApiEnvelope<IntegrationConnection>>('/integration-connection', payload).then((r) => r.data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-integration-connection'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-integration-connection'] });
+      toast.add({ title: 'Integration connection updated', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to update integration connection', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }

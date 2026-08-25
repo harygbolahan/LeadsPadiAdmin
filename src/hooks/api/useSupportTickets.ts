@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, type ApiEnvelope, type ApiListEnvelope } from '@/lib/apiClient';
+import { toast } from '@/components/ui/toast';
+import { getErrorMessage } from '@/lib/errorMessage';
 import type { SupportTicket, TicketMode, TicketStatus } from '@/types/admin';
 
 export interface TicketListParams {
@@ -54,7 +56,13 @@ export function useAssignTicket() {
       apiClient
         .post<ApiEnvelope<SupportTicket>>(`/support-tickets/${ticketId}/assign`, adminUserId !== undefined ? { admin_user_id: adminUserId } : {})
         .then((r) => r.data),
-    onSuccess: (_, variables) => invalidateTicket(queryClient, variables.ticketId),
+    onSuccess: (_, variables) => {
+      invalidateTicket(queryClient, variables.ticketId);
+      toast.add({ title: 'Ticket assigned', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to assign ticket', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -66,6 +74,10 @@ export function useUpdateTicketStatus() {
     onSuccess: (_, variables) => {
       invalidateTicket(queryClient, variables.ticketId);
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard-queues'] });
+      toast.add({ title: 'Ticket status updated', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to update ticket status', description: getErrorMessage(error), type: 'error' });
     },
   });
 }
@@ -82,7 +94,13 @@ export function useAddTicketMessage() {
       }
       return apiClient.post<ApiEnvelope<SupportTicket>>(`/support-tickets/${ticketId}/messages`, { body }).then((r) => r.data);
     },
-    onSuccess: (_, variables) => invalidateTicket(queryClient, variables.ticketId),
+    onSuccess: (_, variables) => {
+      invalidateTicket(queryClient, variables.ticketId);
+      toast.add({ title: 'Reply sent', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to send reply', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 

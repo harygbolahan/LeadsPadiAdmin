@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, type ApiEnvelope, type ApiMessage } from '@/lib/apiClient';
+import { toast } from '@/components/ui/toast';
+import { getErrorMessage } from '@/lib/errorMessage';
 
 export interface AdminSession {
   id: number;
@@ -18,6 +20,12 @@ export interface TwoFactorSetup {
 export function useForgotPassword() {
   return useMutation({
     mutationFn: (email: string) => apiClient.post<ApiMessage>('/auth/password/forgot', { email }),
+    onSuccess: () => {
+      toast.add({ title: 'Password reset link sent', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to send reset link', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -25,6 +33,12 @@ export function useResetPassword() {
   return useMutation({
     mutationFn: (payload: { token: string; email: string; password: string; password_confirmation: string }) =>
       apiClient.post<ApiMessage>('/auth/password/reset', payload),
+    onSuccess: () => {
+      toast.add({ title: 'Password reset', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to reset password', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
@@ -39,24 +53,45 @@ export function useRevokeSession() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => apiClient.delete<void>(`/auth/sessions/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-sessions'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-sessions'] });
+      toast.add({ title: 'Session revoked', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to revoke session', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
 export function useEnableTwoFactor() {
   return useMutation({
     mutationFn: () => apiClient.post<ApiEnvelope<TwoFactorSetup>>('/auth/two-factor/enable').then((r) => r.data),
+    onError: (error) => {
+      toast.add({ title: 'Failed to start 2FA setup', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
 export function useConfirmTwoFactor() {
   return useMutation({
     mutationFn: (code: string) => apiClient.post<ApiMessage>('/auth/two-factor/confirm', { code }),
+    onSuccess: () => {
+      toast.add({ title: 'Two-factor authentication enabled', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to verify code', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
 
 export function useDisableTwoFactor() {
   return useMutation({
     mutationFn: (password: string) => apiClient.delete<ApiMessage>('/auth/two-factor', { password }),
+    onSuccess: () => {
+      toast.add({ title: 'Two-factor authentication disabled', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to disable 2FA', description: getErrorMessage(error), type: 'error' });
+    },
   });
 }
