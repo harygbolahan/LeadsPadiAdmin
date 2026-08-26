@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, useLocation, Link } from 'react-router-dom';
+import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -20,12 +20,14 @@ import {
   Calendar,
   TrendingUp,
   Info,
+  Trash2,
 } from 'lucide-react';
 import {
   useCampaignLookup,
   useApproveCampaign,
   useRejectCampaign,
   useCancelCampaign,
+  useDeleteCampaign,
   useReviewAsset,
 } from '@/hooks/api/useCampaigns';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
@@ -48,6 +50,7 @@ const REJECTION_TEMPLATES = [
 export function CampaignDetailPage() {
   const { uuid } = useParams<{ uuid: string }>();
   const location = useLocation();
+  const navigate = useNavigate();
   const stateCampaign = (location.state as { campaign?: Campaign } | null)?.campaign;
 
   const { data: lookedUpCampaign, isLoading: lookupLoading } = useCampaignLookup(stateCampaign ? undefined : uuid);
@@ -56,6 +59,7 @@ export function CampaignDetailPage() {
   const approveCampaign = useApproveCampaign();
   const rejectCampaign = useRejectCampaign();
   const cancelCampaign = useCancelCampaign();
+  const deleteCampaign = useDeleteCampaign();
   const reviewAsset = useReviewAsset();
   const canApprove = useAdminPermission('campaigns.approve');
 
@@ -66,6 +70,7 @@ export function CampaignDetailPage() {
   const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
   const [rejectError, setRejectError] = useState('');
   const [selectedAsset, setSelectedAsset] = useState<CampaignAsset | null>(null);
@@ -112,6 +117,7 @@ export function CampaignDetailPage() {
   const canBeApproved = campaign.status === 'pending_review';
   const canBeRejected = campaign.status === 'pending_review';
   const canBeCancelled = ['pending_review', 'approved', 'syncing', 'sync_failed', 'active', 'paused'].includes(campaign.status);
+  const isTerminalStatus = ['cancelled', 'rejected', 'completed'].includes(campaign.status);
 
   const handleCampaignRejectSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -189,6 +195,14 @@ export function CampaignDetailPage() {
 
         {canApprove && (
           <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsDeleteModalOpen(true)}
+              className="text-xs text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 gap-1.5"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Delete
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -604,6 +618,22 @@ export function CampaignDetailPage() {
         description={`Cancel "${campaign.name}"? Unspent budget will be returned to the advertiser wallet.`}
         variant="danger"
         confirmText="Cancel Campaign"
+      />
+
+      {/* ── Delete Modal ── */}
+      <ConfirmModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        onConfirm={() => deleteCampaign.mutate(campaign.id, { onSuccess: () => navigate('/admin/campaigns') })}
+        title={`Delete: ${campaign.name}`}
+        description={
+          isTerminalStatus
+            ? `This will permanently remove "${campaign.name}" from the campaign queue. This can't be undone from the admin console.`
+            : `This will cancel "${campaign.name}", refund its unspent budget to the advertiser's wallet, and remove it from the queue. This can't be undone from the admin console.`
+        }
+        variant="danger"
+        confirmText="Delete Campaign"
+        isLoading={deleteCampaign.isPending}
       />
 
       {/* ── Rejection Modal ── */}
