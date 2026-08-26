@@ -14,26 +14,32 @@ import {
   ArrowRight,
   Zap,
   ChevronRight,
+  Trash2,
 } from 'lucide-react';
-import { useCampaignsList } from '@/hooks/api/useCampaigns';
+import { useCampaignsList, useDeleteCampaign } from '@/hooks/api/useCampaigns';
 import { useDashboardQueues } from '@/hooks/api/useDashboard';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { OffsetPagination } from '@/components/ui/Pagination';
 import { formatNaira, formatDate } from '@/lib/formatters';
-import type { CampaignStatus } from '@/types/admin';
+import type { Campaign, CampaignStatus } from '@/types/admin';
+
+const TERMINAL_STATUSES: CampaignStatus[] = ['cancelled', 'rejected', 'completed'];
+const PER_PAGE_OPTIONS = [20, 50, 100];
 
 export function CampaignListPage() {
   const canApprove = useAdminPermission('campaigns.approve');
   const { data: queuesData } = useDashboardQueues();
+  const deleteCampaign = useDeleteCampaign();
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
-  const perPage = 10;
+  const [perPage, setPerPage] = useState(20);
+  const [deleteTarget, setDeleteTarget] = useState<Campaign | null>(null);
 
   const { data, isLoading } = useCampaignsList({
     status: statusFilter === 'all' ? undefined : statusFilter,
@@ -110,6 +116,8 @@ export function CampaignListPage() {
     { key: 'paused', label: 'Paused' },
     { key: 'rejected', label: 'Rejected' },
   ];
+
+  const isDeleteTargetTerminal = deleteTarget ? TERMINAL_STATUSES.includes(deleteTarget.status) : true;
 
   return (
     <div className="space-y-6">
@@ -251,7 +259,7 @@ export function CampaignListPage() {
           })}
         </div>
 
-        {/* Search + sort row */}
+        {/* Search + sort + per-page row */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3">
           <div className="relative w-full sm:w-80">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
@@ -272,11 +280,22 @@ export function CampaignListPage() {
             )}
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-muted-foreground w-full sm:w-auto justify-between sm:justify-end">
-            <span>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground w-full sm:w-auto justify-between sm:justify-end">
+            <span className="hidden md:inline">
               Showing <strong className="text-foreground">{visibleCampaigns.length}</strong> of{' '}
               <strong className="text-foreground">{totalItems}</strong>
             </span>
+            <select
+              value={perPage}
+              onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }}
+              className="h-9 rounded-xl border border-border bg-background px-3 text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+            >
+              {PER_PAGE_OPTIONS.map((n) => (
+                <option key={n} value={n}>
+                  {n} / page
+                </option>
+              ))}
+            </select>
             <button
               onClick={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
               className="flex items-center gap-1.5 font-semibold text-foreground hover:text-primary transition-colors px-3 py-1.5 rounded-xl border border-border bg-background"
@@ -288,149 +307,137 @@ export function CampaignListPage() {
         </div>
       </div>
 
-      {/* ── Campaigns Table ── */}
-      <div className="rounded-2xl bg-card border border-border shadow-card overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/30 hover:bg-muted/30">
-              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground pl-5">
-                Campaign
-              </TableHead>
-              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
-                Platform & Type
-              </TableHead>
-              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
-                Budget
-              </TableHead>
-              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
-                Progress
-              </TableHead>
-              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
-                Status
-              </TableHead>
-              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground">
-                Created
-              </TableHead>
-              <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-muted-foreground text-right pr-5">
-                Action
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={7} className="text-center py-16">
-                  <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                    <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-                    <span className="text-xs">Loading campaigns…</span>
+      {/* ── Campaigns Grid ── */}
+      {isLoading ? (
+        <div className="rounded-2xl bg-card border border-border shadow-card py-16 flex flex-col items-center gap-2 text-muted-foreground">
+          <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          <span className="text-xs">Loading campaigns…</span>
+        </div>
+      ) : visibleCampaigns.length === 0 ? (
+        <div className="rounded-2xl bg-card border border-border shadow-card py-16 flex flex-col items-center gap-2">
+          <Layers className="h-8 w-8 text-muted-foreground/40" />
+          <span className="font-semibold text-foreground text-sm">No campaigns found</span>
+          <span className="text-xs text-muted-foreground">Try adjusting your filters or search query.</span>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          {visibleCampaigns.map((c) => {
+            const target = c.target_units || 1;
+            const completed = c.completed_units || 0;
+            const pct = Math.min(100, Math.round((completed / target) * 100));
+
+            return (
+              <div
+                key={c.id}
+                className="rounded-2xl bg-card border border-border shadow-card p-4 flex flex-col gap-3 hover:shadow-md hover:border-primary/30 transition-all"
+              >
+                {/* Top row: platform/type + delete */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="font-semibold text-xs text-foreground block truncate">
+                      {c.campaign_type?.platform?.icon ? `${c.campaign_type.platform.icon} ` : ''}
+                      {c.campaign_type?.display_name || 'Standard'}
+                    </span>
+                    <span className="text-[10px] font-semibold text-primary/80 uppercase tracking-wider">
+                      {c.campaign_type?.platform?.name || 'Multi-platform'}
+                    </span>
                   </div>
-                </TableCell>
-              </TableRow>
-            ) : visibleCampaigns.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="text-center py-16">
-                  <div className="flex flex-col items-center gap-2">
-                    <Layers className="h-8 w-8 text-muted-foreground/40" />
-                    <span className="font-semibold text-foreground text-sm">No campaigns found</span>
-                    <span className="text-xs text-muted-foreground">Try adjusting your filters or search query.</span>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 shrink-0"
+                    onClick={() => setDeleteTarget(c)}
+                    aria-label="Delete campaign"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+
+                {/* Name + id */}
+                <div>
+                  <Link
+                    to={`/admin/campaigns/${c.id}`}
+                    state={{ campaign: c }}
+                    className="font-semibold text-sm text-foreground hover:text-primary transition-colors block truncate"
+                  >
+                    {c.name}
+                  </Link>
+                  <span className="text-[10px] font-mono text-muted-foreground truncate block">
+                    {c.id.slice(0, 24)}…
+                  </span>
+                </div>
+
+                {/* Budget */}
+                <p className="font-mono text-lg font-bold text-foreground">{formatNaira(c.budget_cents)}</p>
+
+                {/* Progress */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
+                    <span>{completed.toLocaleString()} / {target.toLocaleString()}</span>
+                    <span className="font-bold text-foreground">{pct}%</span>
                   </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              visibleCampaigns.map((c) => {
-                const target = c.target_units || 1;
-                const completed = c.completed_units || 0;
-                const pct = Math.min(100, Math.round((completed / target) * 100));
+                  <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        pct >= 100 ? 'bg-emerald-500' : pct > 50 ? 'bg-primary' : 'bg-amber-500'
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
 
-                return (
-                  <TableRow key={c.id} className="hover:bg-muted/20 transition-colors border-b border-border/60 last:border-0">
-                    {/* Campaign name */}
-                    <TableCell className="pl-5 py-4">
-                      <Link
-                        to={`/admin/campaigns/${c.id}`}
-                        state={{ campaign: c }}
-                        className="font-semibold text-sm text-foreground hover:text-primary transition-colors block truncate max-w-[220px]"
-                      >
-                        {c.name}
-                      </Link>
-                      <span className="text-[10px] font-mono text-muted-foreground truncate block max-w-[220px]">
-                        {c.id.slice(0, 20)}…
-                      </span>
-                    </TableCell>
-
-                    {/* Platform + Type */}
-                    <TableCell className="py-4">
-                      <span className="font-semibold text-xs text-foreground block">
-                        {c.campaign_type?.display_name || 'Standard'}
-                      </span>
-                      <span className="text-[10px] font-semibold text-primary/80 uppercase tracking-wider">
-                        {c.campaign_type?.platform?.name || 'Multi-platform'}
-                      </span>
-                    </TableCell>
-
-                    {/* Budget */}
-                    <TableCell className="font-mono text-sm font-bold text-foreground py-4">
-                      {formatNaira(c.budget_cents)}
-                    </TableCell>
-
-                    {/* Progress */}
-                    <TableCell className="py-4 max-w-[150px]">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
-                          <span>{completed.toLocaleString()} / {target.toLocaleString()}</span>
-                          <span className="font-bold text-foreground">{pct}%</span>
-                        </div>
-                        <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              pct >= 100 ? 'bg-emerald-500' : pct > 50 ? 'bg-primary' : 'bg-amber-500'
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    </TableCell>
-
-                    {/* Status */}
-                    <TableCell className="py-4">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`h-2 w-2 rounded-full shrink-0 ${getStatusDotColor(c.status)}`} />
-                        <Badge variant={getStatusBadgeVariant(c.status)} className="capitalize text-[11px]">
-                          {c.status.replace(/_/g, ' ')}
-                        </Badge>
-                      </div>
-                    </TableCell>
-
-                    {/* Date */}
-                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap py-4">
-                      {formatDate(c.created_at)}
-                    </TableCell>
-
-                    {/* Action */}
-                    <TableCell className="text-right pr-5 py-4">
-                      <Link to={`/admin/campaigns/${c.id}`} state={{ campaign: c }}>
-                        {canApprove && c.status === 'pending_review' ? (
-                          <Button size="sm" className="h-8 text-xs gap-1.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold">
-                            <Zap className="h-3.5 w-3.5" /> Review
-                          </Button>
-                        ) : (
-                          <Button variant="ghost" size="sm" className="h-8 text-xs gap-1 text-muted-foreground hover:text-foreground">
-                            <Eye className="h-3.5 w-3.5" /> View
-                            <ChevronRight className="h-3 w-3" />
-                          </Button>
-                        )}
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
+                {/* Footer: status + date + action */}
+                <div className="flex items-center justify-between pt-3 mt-auto border-t border-border/60">
+                  <div className="flex items-center gap-1.5">
+                    <span className={`h-2 w-2 rounded-full shrink-0 ${getStatusDotColor(c.status)}`} />
+                    <Badge variant={getStatusBadgeVariant(c.status)} className="capitalize text-[11px]">
+                      {c.status.replace(/_/g, ' ')}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-muted-foreground whitespace-nowrap">{formatDate(c.created_at)}</span>
+                    <Link to={`/admin/campaigns/${c.id}`} state={{ campaign: c }}>
+                      {canApprove && c.status === 'pending_review' ? (
+                        <Button size="sm" className="h-7 text-xs gap-1 bg-amber-500 hover:bg-amber-600 text-white font-semibold">
+                          <Zap className="h-3.5 w-3.5" /> Review
+                        </Button>
+                      ) : (
+                        <Button variant="ghost" size="sm" className="h-7 text-xs gap-0.5 text-muted-foreground hover:text-foreground">
+                          <Eye className="h-3.5 w-3.5" /> View
+                          <ChevronRight className="h-3 w-3" />
+                        </Button>
+                      )}
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Pagination */}
-      <OffsetPagination page={page} totalPages={totalPages} totalItems={totalItems} perPage={perPage} onPageChange={setPage} />
+      <div className="rounded-2xl bg-card border border-border shadow-card">
+        <OffsetPagination page={page} totalPages={totalPages} totalItems={totalItems} perPage={perPage} onPageChange={setPage} />
+      </div>
+
+      {/* Delete confirmation */}
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteCampaign.mutate(deleteTarget.id)}
+        title="Delete campaign?"
+        description={
+          deleteTarget
+            ? isDeleteTargetTerminal
+              ? `This will permanently remove "${deleteTarget.name}" from the campaign queue. This can't be undone from the admin console.`
+              : `This will cancel "${deleteTarget.name}", refund its unspent budget to the advertiser's wallet, and remove it from the queue. This can't be undone from the admin console.`
+            : ''
+        }
+        confirmText="Delete Campaign"
+        variant="danger"
+        isLoading={deleteCampaign.isPending}
+      />
     </div>
   );
 }

@@ -286,6 +286,22 @@ export function useCancelCampaign() {
   });
 }
 
+export function useDeleteCampaign() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiClient.delete(`/campaigns/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-campaign-lookup'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard-queues'] });
+      toast.add({ title: 'Campaign deleted', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to delete campaign', description: getErrorMessage(error), type: 'error' });
+    },
+  });
+}
+
 // ---- Asset Review (campaigns.approve) ----
 
 export function useReviewAsset() {
