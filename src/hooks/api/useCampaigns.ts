@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, type ApiEnvelope, type ApiListEnvelope } from '@/lib/apiClient';
 import { toast } from '@/components/ui/toast';
 import { getErrorMessage } from '@/lib/errorMessage';
-import type { Campaign, CampaignAssetReviewResult, CampaignType, Platform } from '@/types/admin';
+import type { Campaign, CampaignType, Platform } from '@/types/admin';
 
 // ---- Platforms (settings.manage) — CampaignHQ owns this catalog; every
 // write pushes to TaskFarm instantly (see PlatformService on the backend). ----
@@ -113,8 +113,6 @@ export interface CampaignTypePayload {
   icon?: string | null;
   unit_label: string;
   default_unit_price_cents: number;
-  requires_asset?: boolean;
-  fulfillment_mode?: 'manual_review' | 'auto';
   sort_order?: number;
   /** What CampaignHQ pays the fulfillment partner per unit, in cents. Null lets the partner's own default rate apply. */
   payout_rate_cents?: number | null;
@@ -238,38 +236,8 @@ export function useCampaignLookup(uuid: string | undefined) {
   });
 }
 
-export function useApproveCampaign() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => apiClient.post<ApiEnvelope<Campaign>>(`/campaigns/${id}/approve`).then((r) => r.data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-campaign-lookup'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-dashboard-queues'] });
-      toast.add({ title: 'Campaign approved', type: 'success' });
-    },
-    onError: (error) => {
-      toast.add({ title: 'Failed to approve campaign', description: getErrorMessage(error), type: 'error' });
-    },
-  });
-}
-
-export function useRejectCampaign() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      apiClient.post<ApiEnvelope<Campaign>>(`/campaigns/${id}/reject`, { reason }).then((r) => r.data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-campaign-lookup'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-dashboard-queues'] });
-      toast.add({ title: 'Campaign rejected', type: 'success' });
-    },
-    onError: (error) => {
-      toast.add({ title: 'Failed to reject campaign', description: getErrorMessage(error), type: 'error' });
-    },
-  });
-}
+// Campaigns auto-approve and sync on submit — there is no admin approve/reject
+// action. Recovery for a failed sync is useRetrySync().
 
 export function useCancelCampaign() {
   const queryClient = useQueryClient();
@@ -298,26 +266,6 @@ export function useDeleteCampaign() {
     },
     onError: (error) => {
       toast.add({ title: 'Failed to delete campaign', description: getErrorMessage(error), type: 'error' });
-    },
-  });
-}
-
-// ---- Asset Review (campaigns.approve) ----
-
-export function useReviewAsset() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ assetId, status, rejection_reason }: { assetId: string; status: 'approved' | 'rejected'; rejection_reason?: string }) =>
-      apiClient
-        .post<ApiEnvelope<CampaignAssetReviewResult>>(`/campaign-assets/${assetId}/review`, { status, rejection_reason })
-        .then((r) => r.data),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['admin-campaigns-list'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-campaign-lookup'] });
-      toast.add({ title: variables.status === 'approved' ? 'Asset approved' : 'Asset rejected', type: 'success' });
-    },
-    onError: (error) => {
-      toast.add({ title: 'Failed to review asset', description: getErrorMessage(error), type: 'error' });
     },
   });
 }

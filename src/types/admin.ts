@@ -16,8 +16,8 @@ export type Permission =
   | 'referrals.manage';
 
 export const ALL_PERMISSIONS: { key: Permission; label: string; description: string }[] = [
-  { key: 'campaigns.view', label: 'View Campaigns', description: 'Can view campaigns and assets' },
-  { key: 'campaigns.approve', label: 'Approve Campaigns', description: 'Can approve or reject campaigns and assets' },
+  { key: 'campaigns.view', label: 'View Campaigns', description: 'Can view campaigns' },
+  { key: 'campaigns.approve', label: 'Approve Campaigns', description: 'Can approve, reject, cancel, and retry-sync campaigns' },
   { key: 'users.view', label: 'View Users', description: 'Can view advertiser user accounts' },
   { key: 'users.manage', label: 'Manage Users', description: 'Can suspend users, change billing mode, edit credit limits' },
   { key: 'wallets.view', label: 'View Wallets', description: 'Can view wallet balances and transactions' },
@@ -173,9 +173,7 @@ export interface CampaignType {
   icon: string | null;
   unit_label: string;
   default_unit_price_cents: number;
-  requires_asset: boolean;
   is_enabled: boolean;
-  fulfillment_mode: 'manual_review' | 'auto';
   sort_order: number;
   /** Read-only — set the instant this CampaignType is pushed to TaskFarm. */
   integration_task_type: string | null;
@@ -220,35 +218,6 @@ export interface ReferralPayoutRequest {
   created_at: string;
 }
 
-/** Curated shape nested inside a Campaign — distinct from CampaignAssetReviewResult, the raw dump the review endpoint itself returns. */
-export interface CampaignAsset {
-  id: string;
-  original_name: string;
-  mime_type: string;
-  size_bytes: number;
-  url: string;
-  review_status: 'not_required' | 'pending' | 'approved' | 'rejected';
-  reviewed_at: string | null;
-  created_at: string;
-}
-
-/** Raw model dump returned by POST /campaign-assets/{asset}/review — id/campaign_id are internal integer PKs here, not uuids. */
-export interface CampaignAssetReviewResult {
-  id: number;
-  uuid: string;
-  campaign_id: number;
-  disk: string;
-  path: string;
-  mime_type: string;
-  size_bytes: number;
-  review_status: 'not_required' | 'pending' | 'approved' | 'rejected';
-  rejected_reason: string | null;
-  reviewed_by_admin_user_id: number | null;
-  reviewed_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
 export interface Campaign {
   id: string;
   name: string;
@@ -268,7 +237,8 @@ export interface Campaign {
   cancelled_at: string | null;
   /** Conditional — only present on the payload at all when status === 'rejected'. */
   rejection_reason?: string;
-  assets: CampaignAsset[];
+  /** Why a campaign is stuck pre-live: set on `draft` (advertiser wallet couldn't be charged) or `sync_failed` / auto-`cancelled` (partner push failed). Null once launched. */
+  launch_error: string | null;
   created_at: string;
   updated_at: string;
 }

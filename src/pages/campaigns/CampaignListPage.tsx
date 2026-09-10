@@ -6,19 +6,16 @@ import {
   ArrowUpDown,
   Eye,
   ShieldAlert,
-  Clock,
   DollarSign,
   Layers,
   X,
   Filter,
   ArrowRight,
-  Zap,
   ChevronRight,
   Trash2,
 } from 'lucide-react';
 import { useCampaignsList, useDeleteCampaign } from '@/hooks/api/useCampaigns';
 import { useDashboardQueues } from '@/hooks/api/useDashboard';
-import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
@@ -30,7 +27,6 @@ const TERMINAL_STATUSES: CampaignStatus[] = ['cancelled', 'rejected', 'completed
 const PER_PAGE_OPTIONS = [20, 50, 100];
 
 export function CampaignListPage() {
-  const canApprove = useAdminPermission('campaigns.approve');
   const { data: queuesData } = useDashboardQueues();
   const deleteCampaign = useDeleteCampaign();
 
@@ -69,8 +65,6 @@ export function CampaignListPage() {
     [visibleCampaigns]
   );
 
-  const pendingCount =
-    queuesData?.pending_campaigns?.count ?? campaigns.filter((c) => c.status === 'pending_review').length;
   const syncFailedCount =
     queuesData?.sync_failed_campaigns?.count ?? campaigns.filter((c) => c.status === 'sync_failed').length;
 
@@ -108,7 +102,6 @@ export function CampaignListPage() {
 
   const filterTabs = [
     { key: 'all', label: 'All', count: totalItems },
-    { key: 'pending_review', label: 'Pending Review', count: pendingCount, highlight: true },
     { key: 'active', label: 'Active' },
     { key: 'approved', label: 'Approved' },
     { key: 'syncing', label: 'Syncing' },
@@ -128,9 +121,9 @@ export function CampaignListPage() {
             <Megaphone className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Campaign Queue</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Campaigns</h1>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Review, approve, or reject advertiser campaigns and creative assets.
+              Monitor advertiser campaigns and recover failed syncs.
             </p>
           </div>
         </div>
@@ -153,7 +146,7 @@ export function CampaignListPage() {
       </div>
 
       {/* ── Summary Stat Cards ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         {/* Total Campaigns */}
         <div className="rounded-2xl bg-card border border-border shadow-card p-5 flex items-center justify-between">
           <div>
@@ -163,25 +156,6 @@ export function CampaignListPage() {
           </div>
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
             <Layers className="h-5 w-5" />
-          </span>
-        </div>
-
-        {/* Pending Review */}
-        <div className="rounded-2xl bg-card border border-amber-500/25 shadow-card p-5 flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-              Pending Review
-            </p>
-            <div className="flex items-center gap-2 mt-1">
-              <p className="text-2xl font-extrabold text-amber-700 dark:text-amber-400">{pendingCount}</p>
-              {pendingCount > 0 && (
-                <span className="h-2 w-2 rounded-full bg-amber-500 animate-ping shrink-0" />
-              )}
-            </div>
-            <p className="text-[11px] text-amber-600/80 dark:text-amber-400/80 mt-0.5">Requires action</p>
-          </div>
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
-            <Clock className="h-5 w-5" />
           </span>
         </div>
 
@@ -246,8 +220,6 @@ export function CampaignListPage() {
                         ? 'bg-white/20 text-white'
                         : tab.alert && tab.count > 0
                         ? 'bg-rose-500 text-white'
-                        : tab.highlight && tab.count > 0
-                        ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
                         : 'bg-muted-foreground/15 text-muted-foreground'
                     }`}
                   >
@@ -397,16 +369,10 @@ export function CampaignListPage() {
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] text-muted-foreground whitespace-nowrap">{formatDate(c.created_at)}</span>
                     <Link to={`/admin/campaigns/${c.id}`} state={{ campaign: c }}>
-                      {canApprove && c.status === 'pending_review' ? (
-                        <Button size="sm" className="h-7 text-xs gap-1 bg-amber-500 hover:bg-amber-600 text-white font-semibold">
-                          <Zap className="h-3.5 w-3.5" /> Review
-                        </Button>
-                      ) : (
-                        <Button variant="ghost" size="sm" className="h-7 text-xs gap-0.5 text-muted-foreground hover:text-foreground">
-                          <Eye className="h-3.5 w-3.5" /> View
-                          <ChevronRight className="h-3 w-3" />
-                        </Button>
-                      )}
+                      <Button variant="ghost" size="sm" className="h-7 text-xs gap-0.5 text-muted-foreground hover:text-foreground">
+                        <Eye className="h-3.5 w-3.5" /> View
+                        <ChevronRight className="h-3 w-3" />
+                      </Button>
                     </Link>
                   </div>
                 </div>

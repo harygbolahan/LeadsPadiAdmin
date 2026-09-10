@@ -319,7 +319,7 @@ export function DashboardPage() {
             <QueueCard
               icon={ShieldAlert}
               title="Sync-Failed Dispatch Alerts"
-              subtitle="Integration push failures"
+              subtitle="Auto-retries every 15 min; budget auto-refunds if exhausted"
               badge={<Badge variant="destructive">{queues?.sync_failed_campaigns?.count ?? 0} Failed</Badge>}
               viewAllTo="/admin/campaigns/sync-failed"
               viewAllLabel="View all sync failures"

@@ -59,28 +59,6 @@ function ReadOnlyRow({ label, value }: { label: string; value: React.ReactNode }
   );
 }
 
-function Toggle({ checked, onChange, label, desc }: { checked: boolean; onChange: (v: boolean) => void; label: string; desc?: string }) {
-  return (
-    <div className="flex items-start gap-3.5">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
-          checked ? 'border-primary bg-primary' : 'border-border bg-muted'
-        }`}
-      >
-        <span className={`h-4 w-4 rounded-full bg-white shadow transition-transform duration-200 ${checked ? 'translate-x-5' : 'translate-x-0.5'}`} />
-      </button>
-      <div>
-        <p className="text-sm font-semibold text-foreground leading-none">{label}</p>
-        {desc && <p className="text-xs text-muted-foreground mt-1">{desc}</p>}
-      </div>
-    </div>
-  );
-}
-
 // ── Page ───────────────────────────────────────────────────────────────────
 
 export function CampaignTypeFormPage() {
@@ -106,8 +84,6 @@ export function CampaignTypeFormPage() {
   const [description, setDescription] = useState('');
   const [priceMajor, setPriceMajor] = useState(250);
   const [payoutRateMajor, setPayoutRateMajor] = useState<number | ''>('');
-  const [requiresAsset, setRequiresAsset] = useState(true);
-  const [fulfillmentMode, setFulfillmentMode] = useState<'manual_review' | 'auto'>('manual_review');
   const [errorMsg, setErrorMsg] = useState('');
   const [hydrated, setHydrated] = useState(false);
 
@@ -120,8 +96,6 @@ export function CampaignTypeFormPage() {
       setDescription(existing.description ?? '');
       setPriceMajor(centsToMajor(existing.default_unit_price_cents));
       setPayoutRateMajor(existing.payout_rate_cents != null ? centsToMajor(existing.payout_rate_cents) : '');
-      setRequiresAsset(existing.requires_asset);
-      setFulfillmentMode(existing.fulfillment_mode);
       setHydrated(true);
     }
     if (!isEditing && !hydrated) {
@@ -144,8 +118,6 @@ export function CampaignTypeFormPage() {
       description: description || null,
       default_unit_price_cents: majorToCents(priceMajor),
       payout_rate_cents: payoutRateMajor === '' ? null : majorToCents(payoutRateMajor as number),
-      requires_asset: requiresAsset,
-      fulfillment_mode: fulfillmentMode,
     };
 
     try {
@@ -275,60 +247,6 @@ export function CampaignTypeFormPage() {
               </div>
             </div>
           )}
-        </div>
-
-        {/* ── Behaviour ── */}
-        <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-6">
-          <SectionLabel>Behaviour</SectionLabel>
-
-          <Toggle
-            checked={requiresAsset}
-            onChange={setRequiresAsset}
-            label="Requires Asset Upload"
-            desc="Advertisers must upload a creative image or file when submitting this campaign type."
-          />
-
-          <div className="space-y-3">
-            <p className="text-sm font-semibold text-foreground">Fulfillment Mode</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {[
-                {
-                  value: 'manual_review',
-                  label: 'Manual Review',
-                  desc: 'Campaign goes into the moderation queue for an admin to approve before going live.',
-                },
-                {
-                  value: 'auto',
-                  label: 'Auto-Fulfill',
-                  desc: 'Budget is reserved and campaign is pushed to the integration engine immediately on submission.',
-                },
-              ].map(({ value, label, desc }) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setFulfillmentMode(value as 'manual_review' | 'auto')}
-                  className={`text-left p-4 rounded-xl border-2 transition-all ${
-                    fulfillmentMode === value
-                      ? 'border-primary bg-primary/5'
-                      : 'border-border bg-muted/10 hover:bg-muted/30'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 mb-1.5">
-                    <div className={`h-4 w-4 rounded-full border-2 flex items-center justify-center transition-colors shrink-0 ${
-                      fulfillmentMode === value ? 'border-primary bg-primary' : 'border-border bg-background'
-                    }`}>
-                      {fulfillmentMode === value && <div className="h-1.5 w-1.5 rounded-full bg-white" />}
-                    </div>
-                    <span className="text-sm font-bold text-foreground">{label}</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed pl-6">{desc}</p>
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              ⚠️ Overridden by the global "Require Campaign Review" kill switch in Platform Settings when enabled.
-            </p>
-          </div>
         </div>
 
         {/* ── Integration (TaskFarm) ── */}

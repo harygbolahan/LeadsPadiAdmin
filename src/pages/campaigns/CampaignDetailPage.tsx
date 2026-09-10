@@ -3,7 +3,6 @@ import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCircle2,
-  ExternalLink,
   FileText,
   User,
   Sparkles,
@@ -15,8 +14,6 @@ import {
   Zap,
   Tag,
   AlertTriangle,
-  ImageIcon,
-  Maximize2,
   Calendar,
   TrendingUp,
   Info,
@@ -24,28 +21,16 @@ import {
 } from 'lucide-react';
 import {
   useCampaignLookup,
-  useApproveCampaign,
-  useRejectCampaign,
   useCancelCampaign,
   useDeleteCampaign,
-  useReviewAsset,
 } from '@/hooks/api/useCampaigns';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
-import { Modal } from '@/components/ui/Modal';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { formatNaira, formatDateTime } from '@/lib/formatters';
 import { ApiError } from '@/lib/apiClient';
-import type { Campaign, CampaignAsset, CampaignStatus } from '@/types/admin';
-
-const REJECTION_TEMPLATES = [
-  'Creative assets violate advertising quality guidelines.',
-  'Target destination link is broken or redirects unexpectedly.',
-  'Campaign text contains unverified or misleading claims.',
-  'Submitted image resolution is too low or contains illegible text.',
-  'Content violates platform terms of service regarding restricted categories.',
-];
+import type { Campaign, CampaignStatus } from '@/types/admin';
 
 export function CampaignDetailPage() {
   const { uuid } = useParams<{ uuid: string }>();
@@ -56,26 +41,14 @@ export function CampaignDetailPage() {
   const { data: lookedUpCampaign, isLoading: lookupLoading } = useCampaignLookup(stateCampaign ? undefined : uuid);
   const campaign = stateCampaign ?? lookedUpCampaign;
 
-  const approveCampaign = useApproveCampaign();
-  const rejectCampaign = useRejectCampaign();
   const cancelCampaign = useCancelCampaign();
   const deleteCampaign = useDeleteCampaign();
-  const reviewAsset = useReviewAsset();
   const canApprove = useAdminPermission('campaigns.approve');
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'assets' | 'timeline'>('overview');
-  const [assetFilter, setAssetFilter] = useState<string>('all');
-  const [activeLightboxUrl, setActiveLightboxUrl] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview');
   const [copiedId, setCopiedId] = useState(false);
-  const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
-  const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [rejectionReason, setRejectionReason] = useState('');
-  const [rejectError, setRejectError] = useState('');
-  const [selectedAsset, setSelectedAsset] = useState<CampaignAsset | null>(null);
-  const [assetRejectionReason, setAssetRejectionReason] = useState('');
-  const [assetRejectError, setAssetRejectError] = useState('');
   const [actionError, setActionError] = useState('');
 
   const handleCopyId = (id: string) => {
@@ -114,43 +87,8 @@ export function CampaignDetailPage() {
     );
   }
 
-  const canBeApproved = campaign.status === 'pending_review';
-  const canBeRejected = campaign.status === 'pending_review';
-  const canBeCancelled = ['pending_review', 'approved', 'syncing', 'sync_failed', 'active', 'paused'].includes(campaign.status);
+  const canBeCancelled = ['approved', 'syncing', 'sync_failed', 'active', 'paused'].includes(campaign.status);
   const isTerminalStatus = ['cancelled', 'rejected', 'completed'].includes(campaign.status);
-
-  const handleCampaignRejectSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setRejectError('');
-    if (rejectionReason.length < 5 || rejectionReason.length > 1000) {
-      setRejectError('Rejection reason must be between 5 and 1000 characters.');
-      return;
-    }
-    try {
-      await rejectCampaign.mutateAsync({ id: campaign.id, reason: rejectionReason });
-      setIsRejectModalOpen(false);
-      setRejectionReason('');
-    } catch (err) {
-      setRejectError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
-    }
-  };
-
-  const handleAssetRejectSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAssetRejectError('');
-    if (!selectedAsset) return;
-    if (assetRejectionReason.length < 5 || assetRejectionReason.length > 500) {
-      setAssetRejectError('Asset rejection reason must be between 5 and 500 characters.');
-      return;
-    }
-    try {
-      await reviewAsset.mutateAsync({ assetId: selectedAsset.id, status: 'rejected', rejection_reason: assetRejectionReason });
-      setSelectedAsset(null);
-      setAssetRejectionReason('');
-    } catch (err) {
-      setAssetRejectError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
-    }
-  };
 
   const runAction = async (action: Promise<unknown>) => {
     setActionError('');
@@ -158,8 +96,6 @@ export function CampaignDetailPage() {
     catch (err) { setActionError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.'); }
   };
 
-  const assets = campaign.assets ?? [];
-  const filteredAssets = assets.filter((a) => assetFilter === 'all' || a.review_status === assetFilter);
   const targetUnits = campaign.target_units || 1;
   const completedUnits = campaign.completed_units || 0;
   const progressPct = Math.min(100, Math.round((completedUnits / targetUnits) * 100));
@@ -173,9 +109,8 @@ export function CampaignDetailPage() {
     }
   };
 
-  const TABS: Array<{ key: 'overview' | 'assets' | 'timeline'; label: string; icon: typeof FileText; count?: number }> = [
+  const TABS: Array<{ key: 'overview' | 'timeline'; label: string; icon: typeof FileText; count?: number }> = [
     { key: 'overview', label: 'Overview & Parameters', icon: FileText },
-    { key: 'assets', label: 'Creative Assets', icon: ImageIcon, count: assets.length },
     { key: 'timeline', label: 'Audit Timeline', icon: Clock },
   ];
 
@@ -211,23 +146,6 @@ export function CampaignDetailPage() {
               className="text-xs text-muted-foreground"
             >
               <XCircle className="h-3.5 w-3.5" /> Cancel
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!canBeRejected}
-              onClick={() => setIsRejectModalOpen(true)}
-              className="text-xs border-rose-500/30 text-rose-600 hover:bg-rose-500/8 gap-1.5"
-            >
-              <XCircle className="h-3.5 w-3.5 text-rose-500" /> Reject
-            </Button>
-            <Button
-              size="sm"
-              disabled={!canBeApproved || approveCampaign.isPending}
-              onClick={() => setIsApproveModalOpen(true)}
-              className="text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" /> Approve Campaign
             </Button>
           </div>
         )}
@@ -299,6 +217,24 @@ export function CampaignDetailPage() {
             <p className="leading-relaxed bg-background/60 p-3 rounded-lg border border-rose-500/20 font-mono text-[11px]">
               "{campaign.rejection_reason}"
             </p>
+          </div>
+        )}
+
+        {/* Launch / sync trouble banner — set when a campaign is stuck as
+            `draft` (advertiser's wallet couldn't be charged) or `sync_failed`
+            (partner push failed; auto-retries then auto-refunds). */}
+        {campaign.launch_error && (campaign.status === 'draft' || campaign.status === 'sync_failed') && (
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/8 p-4 text-xs text-amber-700 dark:text-amber-400 space-y-2">
+            <div className="flex items-center gap-2 font-bold text-sm">
+              <AlertTriangle className="h-4 w-4 text-amber-500" />
+              {campaign.status === 'draft' ? 'Not launched — advertiser payment failed' : 'Sync to fulfillment partner failed'}
+            </div>
+            <p className="leading-relaxed bg-background/60 p-3 rounded-lg border border-amber-500/20 font-mono text-[11px]">
+              "{campaign.launch_error}"
+            </p>
+            {campaign.status === 'sync_failed' && (
+              <p className="text-[11px]">Automatic retries run every 15 min; the budget is auto-refunded if they exhaust.</p>
+            )}
           </div>
         )}
 
@@ -415,117 +351,7 @@ export function CampaignDetailPage() {
         </div>
       )}
 
-      {/* ── TAB 2: Assets ── */}
-      {activeTab === 'assets' && (
-        <div className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold text-foreground">Creative Assets Gallery</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Audit media files, creative graphics, and links submitted with this campaign.</p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {['all', 'pending', 'approved', 'rejected'].map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setAssetFilter(s)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-all ${
-                    assetFilter === s
-                      ? 'bg-primary text-primary-foreground font-semibold shadow-sm'
-                      : 'bg-muted/60 text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {filteredAssets.length === 0 ? (
-            <div className="p-14 text-center border border-dashed border-border rounded-2xl space-y-2">
-              <ImageIcon className="h-8 w-8 text-muted-foreground/40 mx-auto" />
-              <p className="text-xs text-muted-foreground font-medium">No assets matching the filter.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredAssets.map((asset) => (
-                <div key={asset.id} className="rounded-2xl bg-card border border-border shadow-card p-5 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="truncate">
-                      <span className="font-semibold text-xs text-foreground block truncate">{asset.original_name || 'Unnamed Asset'}</span>
-                      <span className="text-[10px] text-muted-foreground font-mono">{asset.mime_type || 'Unknown MIME'}</span>
-                    </div>
-                    <Badge
-                      variant={asset.review_status === 'approved' ? 'success' : asset.review_status === 'rejected' ? 'destructive' : asset.review_status === 'not_required' ? 'outline' : 'warning'}
-                      className="capitalize text-[11px] shrink-0"
-                    >
-                      {asset.review_status.replace(/_/g, ' ')}
-                    </Badge>
-                  </div>
-
-                  <div className="rounded-xl border border-border bg-muted/20 p-3 text-xs space-y-2">
-                    {asset.mime_type?.startsWith('image/') || asset.url?.match(/\.(jpg|jpeg|png|webp|gif)/i) ? (
-                      <div className="space-y-2">
-                        <div className="relative group overflow-hidden rounded-lg border bg-black/5 dark:bg-black/20 aspect-video flex items-center justify-center">
-                          <img src={asset.url} alt={asset.original_name} className="h-full w-full object-contain" />
-                          <button
-                            onClick={() => setActiveLightboxUrl(asset.url)}
-                            className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1 text-xs font-semibold"
-                          >
-                            <Maximize2 className="h-4 w-4" /> Full View
-                          </button>
-                        </div>
-                        <a href={asset.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1 text-[11px] font-medium">
-                          Open in New Tab <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </div>
-                    ) : (
-                      <div className="p-3 rounded-lg border border-border bg-background flex items-center justify-between">
-                        <div className="flex items-center gap-2 truncate pr-2">
-                          <FileText className="h-4 w-4 text-primary shrink-0" />
-                          <span className="font-mono text-xs text-foreground truncate">{asset.url}</span>
-                        </div>
-                        <a href={asset.url} target="_blank" rel="noopener noreferrer" className="p-1 text-primary hover:bg-primary/10 rounded-lg shrink-0">
-                          <ExternalLink className="h-4 w-4" />
-                        </a>
-                      </div>
-                    )}
-                  </div>
-
-                  {asset.review_status === 'rejected' && (
-                    <div className="p-3 rounded-xl border border-rose-500/20 bg-rose-500/5 text-[11px] text-rose-700 dark:text-rose-400 space-y-0.5">
-                      <span className="font-bold block">Asset Rejected</span>
-                      <p>This asset was rejected during review.</p>
-                    </div>
-                  )}
-
-                  {canApprove && asset.review_status !== 'not_required' && (
-                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => { setSelectedAsset(asset); setAssetRejectionReason(''); setAssetRejectError(''); }}
-                        className="h-8 text-xs border-rose-500/30 text-rose-600 hover:bg-rose-500/8 gap-1"
-                      >
-                        <XCircle className="h-3.5 w-3.5" /> Reject
-                      </Button>
-                      <Button
-                        size="sm"
-                        disabled={reviewAsset.isPending}
-                        onClick={() => reviewAsset.mutate({ assetId: asset.id, status: 'approved' })}
-                        className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1 font-semibold"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Approve
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── TAB 3: Timeline ── */}
+      {/* ── TAB 2: Timeline ── */}
       {activeTab === 'timeline' && (
         <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-6">
           <div>
@@ -543,21 +369,12 @@ export function CampaignDetailPage() {
                 show: true,
               },
               {
-                dot: campaign.status === 'pending_review' ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500',
-                icon: Clock,
-                title: 'Moderation Queue Entry',
-                desc: 'Queued for administrator review and asset validation.',
-                show: true,
-              },
-              {
-                dot: campaign.status === 'approved' || campaign.status === 'active' ? 'bg-emerald-500' : campaign.status === 'rejected' ? 'bg-rose-500' : 'bg-muted',
+                dot: ['approved', 'syncing', 'active', 'paused', 'completed'].includes(campaign.status) ? 'bg-emerald-500' : campaign.status === 'rejected' ? 'bg-rose-500' : 'bg-muted',
                 icon: campaign.status === 'rejected' ? XCircle : CheckCircle2,
-                title: 'Admin Approval Decision',
-                desc: campaign.status === 'approved' || campaign.status === 'active'
-                  ? 'Approved by admin team for platform synchronization.'
-                  : campaign.status === 'rejected'
+                title: 'Auto-Approved on Submit',
+                desc: campaign.status === 'rejected'
                   ? `Rejected. Reason: ${campaign.rejection_reason || 'See rejection note.'}`
-                  : 'Awaiting review decision.',
+                  : 'Budget charged and the campaign approved automatically — no manual review step.',
                 show: true,
               },
               {
@@ -586,29 +403,6 @@ export function CampaignDetailPage() {
         </div>
       )}
 
-      {/* ── Lightbox Modal ── */}
-      {activeLightboxUrl && (
-        <Modal isOpen={!!activeLightboxUrl} onClose={() => setActiveLightboxUrl(null)} title="Creative Asset Full View">
-          <div className="p-2 space-y-4">
-            <img src={activeLightboxUrl} alt="Full Resolution Asset" className="max-h-[70vh] w-full object-contain rounded-xl border bg-black/10" />
-            <div className="flex justify-end">
-              <Button size="sm" variant="outline" onClick={() => setActiveLightboxUrl(null)}>Close Preview</Button>
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {/* ── Approve Modal ── */}
-      <ConfirmModal
-        isOpen={isApproveModalOpen}
-        onClose={() => setIsApproveModalOpen(false)}
-        onConfirm={() => runAction(approveCampaign.mutateAsync(campaign.id))}
-        title={`Approve: ${campaign.name}`}
-        description={`Approve "${campaign.name}"? This authorizes the campaign for sync and activation across target distribution networks.`}
-        variant="info"
-        confirmText="Approve & Publish Campaign"
-      />
-
       {/* ── Cancel Modal ── */}
       <ConfirmModal
         isOpen={isCancelModalOpen}
@@ -635,68 +429,6 @@ export function CampaignDetailPage() {
         confirmText="Delete Campaign"
         isLoading={deleteCampaign.isPending}
       />
-
-      {/* ── Rejection Modal ── */}
-      <Modal isOpen={isRejectModalOpen} onClose={() => setIsRejectModalOpen(false)} title="Reject Campaign Submission" description="Provide a clear rejection reason for the advertiser (5–1000 characters).">
-        <form onSubmit={handleCampaignRejectSubmit} className="space-y-4 pt-2">
-          {rejectError && (
-            <div className="rounded-xl border border-rose-500/20 bg-rose-500/8 p-3 text-xs text-rose-600 font-semibold">{rejectError}</div>
-          )}
-          <div>
-            <label className="block text-xs font-semibold text-foreground mb-2">Quick Templates</label>
-            <div className="flex flex-wrap gap-1.5 mb-3">
-              {REJECTION_TEMPLATES.map((tmpl, idx) => (
-                <button key={idx} type="button" onClick={() => setRejectionReason(tmpl)}
-                  className="text-[10px] px-2.5 py-1.5 rounded-lg border border-border bg-muted/40 hover:bg-primary/8 hover:border-primary/30 text-muted-foreground hover:text-primary transition-all text-left">
-                  {tmpl.slice(0, 40)}…
-                </button>
-              ))}
-            </div>
-            <label className="block text-xs font-semibold text-foreground mb-1">Rejection Reason (Mandatory)</label>
-            <textarea
-              rows={4}
-              value={rejectionReason}
-              onChange={(e) => setRejectionReason(e.target.value)}
-              placeholder="Describe exactly why this campaign is being rejected..."
-              required
-              className="w-full rounded-xl border border-border bg-background p-3 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono"
-            />
-            <span className="text-[10px] text-muted-foreground block text-right mt-1">{rejectionReason.length} / 1000</span>
-          </div>
-          <div className="flex justify-end gap-2 pt-3 border-t border-border">
-            <Button type="button" variant="outline" size="sm" onClick={() => setIsRejectModalOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="destructive" size="sm" disabled={rejectCampaign.isPending} className="gap-1 font-semibold">
-              {rejectCampaign.isPending ? 'Rejecting…' : 'Confirm Rejection'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* ── Asset Rejection Modal ── */}
-      <Modal isOpen={!!selectedAsset} onClose={() => setSelectedAsset(null)} title={`Reject: ${selectedAsset?.original_name || 'Asset'}`} description="Reason required (5–500 characters).">
-        <form onSubmit={handleAssetRejectSubmit} className="space-y-4 pt-2">
-          {assetRejectError && (
-            <div className="rounded-xl border border-rose-500/20 bg-rose-500/8 p-3 text-xs text-rose-600 font-semibold">{assetRejectError}</div>
-          )}
-          <div>
-            <label className="block text-xs font-semibold text-foreground mb-1">Asset Rejection Reason</label>
-            <textarea
-              rows={3}
-              value={assetRejectionReason}
-              onChange={(e) => setAssetRejectionReason(e.target.value)}
-              placeholder="Describe the specific issue with this asset..."
-              required
-              className="w-full rounded-xl border border-border bg-background p-3 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-3 border-t border-border">
-            <Button type="button" variant="outline" size="sm" onClick={() => setSelectedAsset(null)}>Cancel</Button>
-            <Button type="submit" variant="destructive" size="sm" disabled={reviewAsset.isPending} className="font-semibold">
-              {reviewAsset.isPending ? 'Rejecting…' : 'Confirm Asset Rejection'}
-            </Button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }

@@ -5,10 +5,6 @@ import {
   Edit2,
   Power,
   Trash2,
-  CheckCircle,
-  XCircle,
-  Zap,
-  ClipboardList,
   ToggleRight,
 } from 'lucide-react';
 import {
@@ -42,7 +38,6 @@ export function CampaignTypesPage() {
   };
 
   const enabledCount   = campaignTypes.filter((t) => t.is_enabled).length;
-  const autoCount      = campaignTypes.filter((t) => t.fulfillment_mode === 'auto').length;
   const platformsCount = new Set(campaignTypes.map((t) => t.platform?.slug)).size;
 
   return (
@@ -68,11 +63,10 @@ export function CampaignTypesPage() {
       </div>
 
       {/* ── Summary Cards ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
         {[
           { label: 'Total Types',  value: campaignTypes.length, sub: 'In registry',      icon: Layers,      color: 'bg-muted text-muted-foreground' },
           { label: 'Enabled',      value: enabledCount,          sub: `${campaignTypes.length - enabledCount} disabled`, icon: ToggleRight, color: 'bg-emerald-500/10 text-emerald-600' },
-          { label: 'Auto-Fulfill', value: autoCount,             sub: `${campaignTypes.length - autoCount} manual`,      icon: Zap,         color: 'bg-primary/10 text-primary' },
           { label: 'Platforms',    value: platformsCount,        sub: 'Unique networks',  icon: Layers,      color: 'bg-sky-500/10 text-sky-600' },
         ].map(({ label, value, sub, icon: Icon, color }) => (
           <div key={label} className="rounded-2xl bg-card border border-border shadow-card p-5 flex items-center justify-between">
@@ -93,7 +87,7 @@ export function CampaignTypesPage() {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/30 hover:bg-muted/30">
-              {['Type & Slug', 'Platform / Action', 'Unit', 'Pricing', 'Asset', 'Fulfillment', 'Status'].map((col, i) => (
+              {['Type & Slug', 'Platform / Action', 'Unit', 'Pricing', 'Status'].map((col, i) => (
                 <TableHead
                   key={col}
                   className={`font-semibold text-[11px] uppercase tracking-wider text-muted-foreground ${i === 0 ? 'pl-5' : ''}`}
@@ -111,7 +105,7 @@ export function CampaignTypesPage() {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-16">
+                <TableCell colSpan={6} className="text-center py-16">
                   <div className="flex flex-col items-center gap-2 text-muted-foreground">
                     <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
                     <span className="text-xs">Loading campaign types…</span>
@@ -120,7 +114,7 @@ export function CampaignTypesPage() {
               </TableRow>
             ) : campaignTypes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-16">
+                <TableCell colSpan={6} className="text-center py-16">
                   <div className="flex flex-col items-center gap-3">
                     <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted">
                       <Layers className="h-7 w-7 text-muted-foreground" />
@@ -179,28 +173,6 @@ export function CampaignTypesPage() {
                         Payout: {formatNaira(t.payout_rate_cents)}
                       </p>
                     )}
-                  </TableCell>
-
-                  {/* Asset */}
-                  <TableCell className="py-4">
-                    {t.requires_asset ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle className="h-3.5 w-3.5" /> Required
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
-                        <XCircle className="h-3.5 w-3.5" /> None
-                      </span>
-                    )}
-                  </TableCell>
-
-                  {/* Fulfillment */}
-                  <TableCell className="py-4">
-                    <Badge variant={t.fulfillment_mode === 'auto' ? 'success' : 'outline'} className="text-[11px] gap-1">
-                      {t.fulfillment_mode === 'auto'
-                        ? <><Zap className="h-3 w-3" /> Auto</>
-                        : <><ClipboardList className="h-3 w-3" /> Manual</>}
-                    </Badge>
                   </TableCell>
 
                   {/* Status */}
