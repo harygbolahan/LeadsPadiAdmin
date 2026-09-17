@@ -200,6 +200,8 @@ export interface CampaignListParams {
   direction?: 'asc' | 'desc';
   page?: number;
   per_page?: number;
+  /** Internal integer PK (AdminUserDetail.id), not the advertiser's uuid — matches the `user_id` column the backend filters against. */
+  user_id?: number;
 }
 
 export function useCampaignsList(params: CampaignListParams) {
@@ -209,6 +211,7 @@ export function useCampaignsList(params: CampaignListParams) {
   if (params.direction) search.set('direction', params.direction);
   if (params.page) search.set('page', String(params.page));
   if (params.per_page) search.set('per_page', String(params.per_page));
+  if (params.user_id) search.set('user_id', String(params.user_id));
 
   return useQuery({
     queryKey: ['admin-campaigns-list', params],

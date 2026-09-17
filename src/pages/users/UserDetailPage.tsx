@@ -8,7 +8,6 @@ import {
   Edit3,
   CheckCircle2,
   Ban,
-  Building2,
   FileText,
   Calendar,
   Layers,
@@ -17,7 +16,15 @@ import {
   Trash2,
   AtSign,
   Phone,
+  Mail,
   ShieldCheck,
+  CreditCard,
+  Megaphone,
+  Copy,
+  Check,
+  Clock,
+  Snowflake,
+  Info,
 } from 'lucide-react';
 import {
   useUser,
@@ -29,12 +36,16 @@ import {
   useDeleteUser,
   type UpdateUserPayload,
 } from '@/hooks/api/useUsers';
+import { useCampaignsList } from '@/hooks/api/useCampaigns';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
-import { formatNaira, formatDateTime, centsToMajor, majorToCents } from '@/lib/formatters';
+import type { CampaignStatus } from '@/types/admin';
+import { formatNaira, formatDateTime, formatDate, centsToMajor, majorToCents } from '@/lib/formatters';
+
+type TabKey = 'overview' | 'campaigns' | 'metadata';
 
 export function UserDetailPage() {
   const { id: uuid } = useParams<{ id: string }>();
@@ -51,6 +62,9 @@ export function UserDetailPage() {
   const canManage = useAdminPermission('users.manage');
   const canAdjustWallet = useAdminPermission('wallets.adjust');
 
+  const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  const [copiedUuid, setCopiedUuid] = useState(false);
+
   // Credit Limit Edit Modal
   const [isCreditModalOpen, setIsCreditModalOpen] = useState(false);
   const [newCreditLimitMajor, setNewCreditLimitMajor] = useState(0);
@@ -65,6 +79,14 @@ export function UserDetailPage() {
   const [confirmBillingOpen, setConfirmBillingOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
+  const { data: campaignsData, isLoading: campaignsLoading } = useCampaignsList({
+    user_id: user?.id,
+    sort: 'created_at',
+    direction: 'desc',
+    per_page: 5,
+  });
+  const recentCampaigns = campaignsData?.data ?? [];
+
   if (isLoading || !user) {
     return (
       <div className="flex flex-col items-center justify-center py-24 gap-3 text-muted-foreground">
@@ -73,6 +95,12 @@ export function UserDetailPage() {
       </div>
     );
   }
+
+  const handleCopyUuid = () => {
+    navigator.clipboard.writeText(user.uuid);
+    setCopiedUuid(true);
+    setTimeout(() => setCopiedUuid(false), 2000);
+  };
 
   const handleOpenCreditModal = () => {
     setNewCreditLimitMajor(centsToMajor(user.invoice_credit_limit_cents ?? 0));
@@ -99,9 +127,6 @@ export function UserDetailPage() {
       email: user.email,
       phone: user.phone,
       trust_level: user.trust_level,
-      company_registration_number: user.company_registration_number,
-      company_address: user.company_address,
-      tax_id: user.tax_id,
     });
     setIsEditModalOpen(true);
   };
@@ -113,6 +138,28 @@ export function UserDetailPage() {
       { onSuccess: () => setIsEditModalOpen(false) },
     );
   };
+
+  const getCampaignStatusBadgeVariant = (status: CampaignStatus) => {
+    switch (status) {
+      case 'approved':
+      case 'active':
+        return 'success';
+      case 'pending_review':
+      case 'syncing':
+        return 'warning';
+      case 'sync_failed':
+      case 'rejected':
+        return 'destructive';
+      default:
+        return 'outline';
+    }
+  };
+
+  const TABS: Array<{ key: TabKey; label: string; icon: typeof FileText; count?: number }> = [
+    { key: 'overview', label: 'Overview', icon: Info },
+    { key: 'campaigns', label: 'Campaigns', icon: Megaphone, count: user.campaigns_count ?? 0 },
+    { key: 'metadata', label: 'Metadata', icon: Receipt },
+  ];
 
   return (
     <div className="space-y-6 pb-12">
@@ -127,38 +174,33 @@ export function UserDetailPage() {
         Back to Advertisers Directory
       </Link>
 
-      {/* ── Hero Profile Card ── */}
-      <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
+      {/* ── Identity Header ── */}
+      <div className="rounded-2xl bg-card border border-border shadow-card p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="flex items-center gap-4 min-w-0">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary font-extrabold text-2xl shrink-0">
               {user.name ? user.name.slice(0, 2).toUpperCase() : <UserIcon className="h-8 w-8" />}
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl font-bold text-foreground tracking-tight">{user.name}</h1>
-                <span className="text-sm font-medium text-muted-foreground">@{user.username}</span>
-                <Badge variant={!user.is_suspended ? 'success' : 'destructive'} className="capitalize text-xs py-0.5">
+                <h1 className="text-xl font-bold text-foreground tracking-tight truncate">{user.name}</h1>
+                <span className="text-sm font-medium text-muted-foreground shrink-0">@{user.username}</span>
+                <Badge variant={!user.is_suspended ? 'success' : 'destructive'} className="capitalize text-xs py-0.5 shrink-0">
                   {!user.is_suspended ? 'Active' : 'Suspended'}
                 </Badge>
-                {/* <Badge variant={user.billing_mode === 'invoice' ? 'primary' : 'outline'} className="capitalize text-xs py-0.5">
-                  {user.billing_mode === 'invoice' ? 'Invoice Mode' : 'Prepaid Wallet'}
-                </Badge> */}
+                <Badge variant="outline" className="capitalize text-xs py-0.5 shrink-0">
+                  <ShieldCheck className="h-3 w-3 mr-1" /> {user.trust_level}
+                </Badge>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                <span className="font-mono text-foreground font-semibold bg-muted px-2 py-0.5 rounded-md">
-                  {user.email}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1 font-mono text-foreground font-semibold bg-muted px-2 py-0.5 rounded-md">
+                  <Mail className="h-3 w-3" /> {user.email}
                 </span>
                 {user.phone && (
                   <span className="flex items-center gap-1">
                     <Phone className="h-3.5 w-3.5" /> {user.phone}
                   </span>
                 )}
-                <span>•</span>
-                <span className="flex items-center gap-1">
-                  <ShieldCheck className="h-3.5 w-3.5" /> Trust: {user.trust_level}
-                </span>
-                <span>•</span>
                 <span className="flex items-center gap-1">
                   <Calendar className="h-3.5 w-3.5" /> Member since {formatDateTime(user.created_at)}
                 </span>
@@ -168,18 +210,7 @@ export function UserDetailPage() {
 
           {/* Action buttons */}
           {canManage && (
-            <div className="flex items-center gap-2 flex-wrap border-t md:border-t-0 pt-4 md:pt-0 border-border shrink-0">
-              {/* <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setConfirmBillingOpen(true)}
-                disabled={updateBillingMode.isPending}
-                className="text-xs font-semibold gap-1.5"
-              >
-                <CreditCard className="h-3.5 w-3.5 text-primary" />
-                Switch to {user.billing_mode === 'wallet' ? 'Invoice' : 'Wallet'} Mode
-              </Button> */}
-
+            <div className="flex items-center gap-2 flex-wrap border-t lg:border-t-0 pt-4 lg:pt-0 border-border shrink-0">
               <Button
                 variant="outline"
                 size="sm"
@@ -202,133 +233,288 @@ export function UserDetailPage() {
               >
                 {!user.is_suspended ? (
                   <>
-                    <Ban className="h-3.5 w-3.5 text-rose-500" /> Suspend Account
+                    <Ban className="h-3.5 w-3.5 text-rose-500" /> Suspend
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Reinstate Account
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Reinstate
                   </>
                 )}
               </Button>
 
+              <div className="h-6 w-px bg-border mx-0.5" />
+
               <Button
-                variant="outline"
-                size="sm"
+                variant="ghost"
+                size="icon-sm"
                 onClick={() => setConfirmDeleteOpen(true)}
                 disabled={deleteUser.isPending}
-                className="text-xs font-semibold gap-1.5 border-rose-500/30 text-rose-600 hover:bg-rose-500/8"
+                className="text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10"
+                aria-label="Delete user"
+                title="Delete User"
               >
-                <Trash2 className="h-3.5 w-3.5" /> Delete User
+                <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </div>
           )}
         </div>
+      </div>
 
-        {/* Financial Highlights */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-border">
-          {/* Wallet Balance Card */}
-          <div className="rounded-xl border border-border bg-muted/20 p-4 flex items-center justify-between">
-            <div className="space-y-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <Wallet className="h-3.5 w-3.5 text-primary" /> Available Wallet Balance
-              </span>
-              <span className="text-xl font-bold font-mono text-foreground block">
-                {formatNaira(user.wallet?.available_balance_cents)}
-              </span>
-            </div>
-            {user.wallet && (
-              <Link to={`/admin/wallets/${user.wallet.uuid}`}>
-                <Button variant="outline" size="sm" className="h-8 gap-1 text-xs text-primary font-semibold">
-                  Wallet <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
+      {/* ── KPI Stat Tiles ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-2xl bg-card border border-border shadow-card p-5 flex items-center justify-between">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Wallet Balance</p>
+            <p className="text-xl font-extrabold font-mono text-foreground mt-1 truncate">
+              {formatNaira(user.wallet?.available_balance_cents)}
+            </p>
+            {user.wallet ? (
+              <Link
+                to={`/admin/wallets/${user.wallet.uuid}`}
+                className="text-[11px] font-semibold text-primary hover:underline inline-flex items-center gap-0.5 mt-0.5"
+              >
+                View wallet <ChevronRight className="h-3 w-3" />
               </Link>
+            ) : (
+              <p className="text-[11px] text-muted-foreground mt-0.5">No wallet provisioned</p>
             )}
           </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 shrink-0">
+            <Wallet className="h-5 w-5" />
+          </span>
+        </div>
 
-          {/* Credit Limit Card */}
-          <div className="rounded-xl border border-border bg-muted/20 p-4 flex items-center justify-between">
-            <div className="space-y-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <FileText className="h-3.5 w-3.5 text-primary" /> Invoice Credit Limit
-              </span>
-              <span className="text-xl font-bold font-mono text-foreground block">
-                {user.billing_mode === 'invoice' ? formatNaira(user.invoice_credit_limit_cents) : 'N/A (Prepaid)'}
-              </span>
+        <div className="rounded-2xl bg-card border border-border shadow-card p-5 flex items-center justify-between">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Billing Mode</p>
+            <p className="text-xl font-extrabold text-foreground mt-1 capitalize truncate">{user.billing_mode}</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              {user.billing_mode === 'invoice' ? formatNaira(user.invoice_credit_limit_cents) + ' credit limit' : 'Prepaid wallet'}
+            </p>
+          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
+            <CreditCard className="h-5 w-5" />
+          </span>
+        </div>
+
+        <div className="rounded-2xl bg-card border border-border shadow-card p-5 flex items-center justify-between">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Active Campaigns</p>
+            <p className="text-xl font-extrabold text-foreground mt-1">{user.campaigns_count ?? 0}</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">Currently running</p>
+          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-muted-foreground shrink-0">
+            <Layers className="h-5 w-5" />
+          </span>
+        </div>
+
+        <div className="rounded-2xl bg-card border border-border shadow-card p-5 flex items-center justify-between">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Issued Invoices</p>
+            <p className="text-xl font-extrabold text-foreground mt-1">{user.invoices_count ?? 0}</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">Awaiting settlement</p>
+          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 shrink-0">
+            <FileText className="h-5 w-5" />
+          </span>
+        </div>
+      </div>
+
+      {/* ── Tab Bar ── */}
+      <div className="flex items-center gap-1 border-b border-border overflow-x-auto">
+        {TABS.map(({ key, label, icon: Icon, count }) => (
+          <button
+            key={key}
+            onClick={() => setActiveTab(key)}
+            className={`flex items-center gap-2 px-4 py-3 text-xs font-medium border-b-2 transition-all whitespace-nowrap ${
+              activeTab === key
+                ? 'border-primary text-primary font-bold'
+                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5" />
+            {label}
+            {typeof count === 'number' && (
+              <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-mono">{count}</Badge>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* ── TAB: Overview ── */}
+      {activeTab === 'overview' && (
+        <div className="space-y-5">
+          <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-4">
+            <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+              <UserIcon className="h-4 w-4 text-primary" /> Contact & Account
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {[
+                { icon: AtSign, label: 'Username', value: `@${user.username}` },
+                { icon: Mail, label: 'Email', value: user.email },
+                { icon: Phone, label: 'Phone', value: user.phone ?? '—' },
+                { icon: ShieldCheck, label: 'Trust Level', value: user.trust_level },
+                { icon: Clock, label: 'Last Login', value: formatDateTime(user.last_login_at) ?? 'Never logged in' },
+                { icon: CheckCircle2, label: 'Email Verified', value: user.email_verified_at ? formatDateTime(user.email_verified_at) : 'Not verified' },
+                { icon: FileText, label: 'Currency', value: user.currency_code },
+                { icon: Calendar, label: 'Account Created', value: formatDateTime(user.created_at) },
+              ].map(({ icon: Icon, label, value }) => (
+                <div key={label} className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1">
+                  <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1.5">
+                    <Icon className="h-3.5 w-3.5 text-primary" /> {label}
+                  </span>
+                  <span className="text-xs font-semibold text-foreground block truncate">{value}</span>
+                </div>
+              ))}
             </div>
-            {canAdjustWallet && user.billing_mode === 'invoice' && (
-              <Button variant="outline" size="sm" onClick={handleOpenCreditModal} className="h-8 gap-1.5 text-xs font-semibold">
-                <Edit3 className="h-3.5 w-3.5" /> Edit
-              </Button>
+          </div>
+
+          <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                <Wallet className="h-4 w-4 text-primary" /> Wallet & Billing
+              </h2>
+              {canAdjustWallet && user.billing_mode === 'invoice' && (
+                <Button variant="outline" size="sm" onClick={handleOpenCreditModal} className="h-8 gap-1.5 text-xs font-semibold">
+                  <Edit3 className="h-3.5 w-3.5" /> Edit Credit Limit
+                </Button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1">
+                <span className="text-[11px] text-muted-foreground block font-medium">Available Balance</span>
+                <span className="font-mono text-sm font-bold text-foreground block">{formatNaira(user.wallet?.available_balance_cents)}</span>
+              </div>
+              <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1">
+                <span className="text-[11px] text-muted-foreground block font-medium">Reserved Balance</span>
+                <span className="font-mono text-sm font-bold text-foreground block">{formatNaira(user.wallet?.reserved_balance_cents)}</span>
+              </div>
+              <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1">
+                <span className="text-[11px] text-muted-foreground block font-medium">Lifetime Funded</span>
+                <span className="font-mono text-sm font-bold text-emerald-600 dark:text-emerald-400 block">{formatNaira(user.wallet?.lifetime_funded_cents)}</span>
+              </div>
+              <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1">
+                <span className="text-[11px] text-muted-foreground block font-medium">Lifetime Spent</span>
+                <span className="font-mono text-sm font-bold text-foreground block">{formatNaira(user.wallet?.lifetime_spent_cents)}</span>
+              </div>
+            </div>
+            {user.wallet?.is_frozen && (
+              <div className="flex items-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/8 p-3 text-xs font-semibold text-sky-700 dark:text-sky-400">
+                <Snowflake className="h-4 w-4 shrink-0" /> This wallet is currently frozen — spend and withdrawals are blocked.
+              </div>
+            )}
+            {user.billing_mode === 'invoice' && (
+              <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1 max-w-xs">
+                <span className="text-[11px] text-muted-foreground block font-medium">Invoice Credit Limit</span>
+                <span className="font-mono text-sm font-bold text-foreground block">{formatNaira(user.invoice_credit_limit_cents)}</span>
+              </div>
             )}
           </div>
+        </div>
+      )}
 
-          {/* Activity Counts */}
-          <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <Layers className="h-3.5 w-3.5 text-primary" /> Platform Activity
-            </span>
-            <div className="flex items-center gap-4 text-xs">
-              <div>
-                <span className="font-mono font-bold text-base text-foreground block">{user.campaigns_count ?? 0}</span>
-                <span className="text-muted-foreground text-[10px]">Campaigns</span>
-              </div>
-              
+      {/* ── TAB: Campaigns ── */}
+      {activeTab === 'campaigns' && (
+        <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                <Megaphone className="h-4 w-4 text-primary" /> Recent Campaigns
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">The 5 most recently created campaigns from this advertiser.</p>
             </div>
+            <Link to="/admin/campaigns" className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-0.5">
+              Open Campaign Queue <ChevronRight className="h-3 w-3" />
+            </Link>
+          </div>
+
+          {campaignsLoading ? (
+            <div className="py-12 flex flex-col items-center gap-2 text-muted-foreground">
+              <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+              <span className="text-xs">Loading campaigns…</span>
+            </div>
+          ) : recentCampaigns.length === 0 ? (
+            <div className="p-8 text-center border border-dashed border-border rounded-xl">
+              <p className="text-xs text-muted-foreground">This advertiser hasn't created any campaigns yet.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {recentCampaigns.map((c) => {
+                const target = c.target_units || 1;
+                const completed = c.completed_units || 0;
+                const pct = Math.min(100, Math.round((completed / target) * 100));
+                return (
+                  <Link
+                    key={c.id}
+                    to={`/admin/campaigns/${c.id}`}
+                    state={{ campaign: c }}
+                    className="flex items-center gap-4 rounded-xl border border-border bg-muted/20 p-3.5 hover:border-primary/30 hover:bg-muted/40 transition-colors"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="text-xs font-semibold text-foreground block truncate">{c.name}</span>
+                      <span className="text-[11px] text-muted-foreground block truncate">
+                        {c.campaign_type?.display_name || 'Standard'} · {formatDate(c.created_at)}
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs font-bold text-foreground shrink-0">{formatNaira(c.budget_cents)}</span>
+                    <span className="text-[10px] font-mono text-muted-foreground shrink-0 w-10 text-right">{pct}%</span>
+                    <Badge variant={getCampaignStatusBadgeVariant(c.status)} className="capitalize text-[10px] shrink-0">
+                      {c.status.replace(/_/g, ' ')}
+                    </Badge>
+                    <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── TAB: Metadata ── */}
+      {activeTab === 'metadata' && (
+        <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-4">
+          <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+            <Receipt className="h-4 w-4 text-primary" /> System Metadata
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-xl border border-border bg-background p-3.5 space-y-1">
+              <span className="text-[11px] text-muted-foreground block font-medium">User UUID</span>
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono text-xs font-semibold text-foreground truncate">{user.uuid}</span>
+                <button
+                  onClick={handleCopyUuid}
+                  className="p-1 hover:bg-muted rounded-lg text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                  title="Copy UUID"
+                >
+                  {copiedUuid ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                </button>
+              </div>
+            </div>
+            {[
+              { label: 'Wallet Identifier', value: user.wallet?.uuid || 'None' },
+              { label: 'Account Created', value: formatDateTime(user.created_at) },
+              { label: 'Last Updated', value: formatDateTime(user.updated_at) },
+              { label: 'Currency Code', value: user.currency_code },
+              { label: 'Billing Mode', value: user.billing_mode },
+            ].map(({ label, value }) => (
+              <div key={label} className="rounded-xl border border-border bg-background p-3.5 space-y-1">
+                <span className="text-[11px] text-muted-foreground block font-medium">{label}</span>
+                <span className="font-mono text-xs font-semibold text-foreground block truncate capitalize">{value}</span>
+              </div>
+            ))}
           </div>
         </div>
-
-        {/* Company & Corporate Registration Details */}
-        {(user.company_registration_number || user.company_address || user.tax_id) && (
-          <div className="space-y-3 pt-4 border-t border-border">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <Building2 className="h-3.5 w-3.5 text-primary" /> Corporate & Compliance Credentials
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="rounded-xl border border-border bg-background p-3.5 space-y-1">
-                <span className="text-[11px] text-muted-foreground block font-medium">Company Reg No.</span>
-                <span className="font-mono text-xs font-semibold text-foreground block">{user.company_registration_number ?? '—'}</span>
-              </div>
-              <div className="rounded-xl border border-border bg-background p-3.5 space-y-1">
-                <span className="text-[11px] text-muted-foreground block font-medium">Tax ID</span>
-                <span className="font-mono text-xs font-semibold text-foreground block">{user.tax_id ?? '—'}</span>
-              </div>
-              <div className="rounded-xl border border-border bg-background p-3.5 space-y-1">
-                <span className="text-[11px] text-muted-foreground block font-medium">Address</span>
-                <span className="text-xs font-semibold text-foreground block truncate">{user.company_address ?? '—'}</span>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* ── System Metadata Card ── */}
-      <div className="rounded-2xl bg-card border border-border shadow-card p-6 space-y-4">
-        <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-          <Receipt className="h-4 w-4 text-primary" /> Account Metadata
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {[
-            { label: 'User UUID', value: user.uuid },
-            { label: 'Wallet Identifier', value: user.wallet?.uuid || 'None' },
-            { label: 'Account Created', value: formatDateTime(user.created_at) },
-          ].map(({ label, value }) => (
-            <div key={label} className="rounded-xl border border-border bg-background p-3.5 space-y-1">
-              <span className="text-[11px] text-muted-foreground block font-medium">{label}</span>
-              <span className="font-mono text-xs font-semibold text-foreground block truncate">{value}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
 
       {/* ── Edit User Modal ── */}
       <Modal
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}
         title="Edit Advertiser Profile"
-        description="Updates the account's identity and company details. Billing mode, credit limit, and suspension are managed separately."
+        description="Updates the account's identity details. Billing mode, credit limit, and suspension are managed separately."
         maxWidth="lg"
       >
-        <form onSubmit={handleSaveEdit} className="space-y-4 pt-2">
+        <form onSubmit={handleSaveEdit} className="space-y-5 pt-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-foreground mb-1">Name</label>
@@ -378,33 +564,6 @@ export function UserDetailPage() {
                 type="text"
                 value={editForm.trust_level ?? ''}
                 onChange={(e) => setEditForm((f) => ({ ...f, trust_level: e.target.value }))}
-                className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">Tax ID</label>
-              <input
-                type="text"
-                value={editForm.tax_id ?? ''}
-                onChange={(e) => setEditForm((f) => ({ ...f, tax_id: e.target.value }))}
-                className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">Company Registration No.</label>
-              <input
-                type="text"
-                value={editForm.company_registration_number ?? ''}
-                onChange={(e) => setEditForm((f) => ({ ...f, company_registration_number: e.target.value }))}
-                className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-foreground mb-1">Company Address</label>
-              <input
-                type="text"
-                value={editForm.company_address ?? ''}
-                onChange={(e) => setEditForm((f) => ({ ...f, company_address: e.target.value }))}
                 className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
               />
             </div>
