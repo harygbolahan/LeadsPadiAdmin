@@ -13,6 +13,7 @@ import {
   ArrowRight,
   ChevronRight,
   Trash2,
+  User,
 } from 'lucide-react';
 import { useCampaignsList, useDeleteCampaign } from '@/hooks/api/useCampaigns';
 import { useDashboardQueues } from '@/hooks/api/useDashboard';
@@ -56,7 +57,10 @@ export function CampaignListPage() {
       (c) =>
         c.name.toLowerCase().includes(q) ||
         c.campaign_type?.display_name?.toLowerCase().includes(q) ||
-        c.campaign_type?.platform?.name?.toLowerCase().includes(q)
+        c.campaign_type?.platform?.name?.toLowerCase().includes(q) ||
+        c.advertiser?.name?.toLowerCase().includes(q) ||
+        c.advertiser?.username?.toLowerCase().includes(q) ||
+        c.advertiser?.email?.toLowerCase().includes(q)
     );
   }, [campaigns, search]);
 
@@ -239,7 +243,7 @@ export function CampaignListPage() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search campaigns, platforms…"
+              placeholder="Search campaigns, advertisers, platforms…"
               className="w-full h-9 rounded-xl border border-border bg-background pl-9 pr-8 text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
             />
             {search && (
@@ -338,6 +342,29 @@ export function CampaignListPage() {
                     {c.id.slice(0, 24)}…
                   </span>
                 </div>
+
+                {/* Advertiser */}
+                <Link
+                  to={`/admin/users/${c.advertiser?.id ?? c.user_id}`}
+                  className="flex items-center gap-2 rounded-xl border border-border bg-muted/20 px-2.5 py-2 hover:border-primary/30 hover:bg-muted/40 transition-colors min-w-0"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
+                    <User className="h-3 w-3" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-xs font-semibold text-foreground truncate">
+                        {c.advertiser?.name || 'Unknown advertiser'}
+                      </span>
+                      {c.advertiser?.is_suspended && (
+                        <Badge variant="destructive" className="text-[9px] py-0 px-1 shrink-0">suspended</Badge>
+                      )}
+                    </div>
+                    <span className="text-[10px] font-mono text-muted-foreground truncate block">
+                      {c.advertiser?.username ? `@${c.advertiser.username}` : c.advertiser?.email || ''}
+                    </span>
+                  </div>
+                </Link>
 
                 {/* Budget */}
                 <p className="font-mono text-lg font-bold text-foreground">{formatNaira(c.budget_cents)}</p>

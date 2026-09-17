@@ -242,8 +242,13 @@ export function CampaignDetailPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {[
             { icon: User, label: 'Advertiser', content: (
-              <Link to={`/admin/users/${campaign.user_id}`} className="text-xs font-semibold text-primary hover:underline block">
-                View Account →
+              <Link to={`/admin/users/${campaign.advertiser?.id ?? campaign.user_id}`} className="block group">
+                <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors block truncate">
+                  {campaign.advertiser?.name || 'View Account'}
+                </span>
+                <span className="text-[10px] font-mono text-muted-foreground group-hover:text-primary/70 transition-colors block truncate">
+                  {campaign.advertiser?.username ? `@${campaign.advertiser.username}` : 'View account →'}
+                </span>
               </Link>
             )},
             { icon: Sparkles, label: 'Campaign Type', content: (

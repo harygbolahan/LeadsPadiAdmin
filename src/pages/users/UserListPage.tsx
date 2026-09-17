@@ -116,7 +116,7 @@ export function UserListPage() {
                 setSearchInput(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search by advertiser name or email..."
+              placeholder="Search by advertiser name, username, or email..."
               className="w-full h-9 rounded-xl border border-border bg-background pl-9 pr-3 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors placeholder:text-muted-foreground/60"
             />
           </div>
@@ -251,7 +251,7 @@ export function UserListPage() {
                           to={`/admin/users/${u.uuid}`}
                           className="font-semibold text-sm text-foreground hover:text-primary transition-colors block truncate"
                         >
-                          {u.name}
+                          {u.name} <span className="font-normal text-muted-foreground">@{u.username}</span>
                         </Link>
                         <span className="text-[11px] font-mono text-muted-foreground block truncate">{u.email}</span>
                       </div>

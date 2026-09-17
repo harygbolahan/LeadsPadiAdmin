@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   User as UserIcon,
   ArrowLeft,
@@ -14,6 +14,10 @@ import {
   Layers,
   Receipt,
   ChevronRight,
+  Trash2,
+  AtSign,
+  Phone,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   useUser,
@@ -21,6 +25,9 @@ import {
   useUnsuspendUser,
   useUpdateBillingMode,
   useUpdateCreditLimit,
+  useUpdateUser,
+  useDeleteUser,
+  type UpdateUserPayload,
 } from '@/hooks/api/useUsers';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
@@ -31,12 +38,15 @@ import { formatNaira, formatDateTime, centsToMajor, majorToCents } from '@/lib/f
 
 export function UserDetailPage() {
   const { id: uuid } = useParams<{ id: string }>();
+  const navigate = useNavigate();
 
   const { data: user, isLoading } = useUser(uuid);
   const suspendUser = useSuspendUser();
   const unsuspendUser = useUnsuspendUser();
   const updateBillingMode = useUpdateBillingMode();
   const updateCreditLimit = useUpdateCreditLimit();
+  const updateUser = useUpdateUser();
+  const deleteUser = useDeleteUser();
 
   const canManage = useAdminPermission('users.manage');
   const canAdjustWallet = useAdminPermission('wallets.adjust');
@@ -46,9 +56,14 @@ export function UserDetailPage() {
   const [newCreditLimitMajor, setNewCreditLimitMajor] = useState(0);
   const [confirmStep, setConfirmStep] = useState(false);
 
+  // Edit User Modal
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editForm, setEditForm] = useState<UpdateUserPayload>({});
+
   // Confirmation Modals State
   const [confirmSuspendOpen, setConfirmSuspendOpen] = useState(false);
   const [confirmBillingOpen, setConfirmBillingOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   if (isLoading || !user) {
     return (
@@ -77,6 +92,28 @@ export function UserDetailPage() {
     );
   };
 
+  const handleOpenEditModal = () => {
+    setEditForm({
+      name: user.name,
+      username: user.username,
+      email: user.email,
+      phone: user.phone,
+      trust_level: user.trust_level,
+      company_registration_number: user.company_registration_number,
+      company_address: user.company_address,
+      tax_id: user.tax_id,
+    });
+    setIsEditModalOpen(true);
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateUser.mutate(
+      { uuid: user.uuid, payload: editForm },
+      { onSuccess: () => setIsEditModalOpen(false) },
+    );
+  };
+
   return (
     <div className="space-y-6 pb-12">
       {/* ── Breadcrumb ── */}
@@ -100,6 +137,7 @@ export function UserDetailPage() {
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-xl font-bold text-foreground tracking-tight">{user.name}</h1>
+                <span className="text-sm font-medium text-muted-foreground">@{user.username}</span>
                 <Badge variant={!user.is_suspended ? 'success' : 'destructive'} className="capitalize text-xs py-0.5">
                   {!user.is_suspended ? 'Active' : 'Suspended'}
                 </Badge>
@@ -110,6 +148,15 @@ export function UserDetailPage() {
               <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                 <span className="font-mono text-foreground font-semibold bg-muted px-2 py-0.5 rounded-md">
                   {user.email}
+                </span>
+                {user.phone && (
+                  <span className="flex items-center gap-1">
+                    <Phone className="h-3.5 w-3.5" /> {user.phone}
+                  </span>
+                )}
+                <span>•</span>
+                <span className="flex items-center gap-1">
+                  <ShieldCheck className="h-3.5 w-3.5" /> Trust: {user.trust_level}
                 </span>
                 <span>•</span>
                 <span className="flex items-center gap-1">
@@ -136,6 +183,15 @@ export function UserDetailPage() {
               <Button
                 variant="outline"
                 size="sm"
+                onClick={handleOpenEditModal}
+                className="text-xs font-semibold gap-1.5"
+              >
+                <Edit3 className="h-3.5 w-3.5 text-primary" /> Edit User
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setConfirmSuspendOpen(true)}
                 disabled={suspendUser.isPending || unsuspendUser.isPending}
                 className={`text-xs font-semibold gap-1.5 ${
@@ -153,6 +209,16 @@ export function UserDetailPage() {
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Reinstate Account
                   </>
                 )}
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirmDeleteOpen(true)}
+                disabled={deleteUser.isPending}
+                className="text-xs font-semibold gap-1.5 border-rose-500/30 text-rose-600 hover:bg-rose-500/8"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete User
               </Button>
             </div>
           )}
@@ -254,6 +320,107 @@ export function UserDetailPage() {
         </div>
       </div>
 
+      {/* ── Edit User Modal ── */}
+      <Modal
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        title="Edit Advertiser Profile"
+        description="Updates the account's identity and company details. Billing mode, credit limit, and suspension are managed separately."
+        maxWidth="lg"
+      >
+        <form onSubmit={handleSaveEdit} className="space-y-4 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-foreground mb-1">Name</label>
+              <input
+                type="text"
+                value={editForm.name ?? ''}
+                onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+                required
+                className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-foreground mb-1">Username</label>
+              <div className="relative">
+                <AtSign className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={editForm.username ?? ''}
+                  onChange={(e) => setEditForm((f) => ({ ...f, username: e.target.value }))}
+                  required
+                  className="w-full h-10 rounded-xl border border-border bg-background pl-8 pr-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-foreground mb-1">Email</label>
+              <input
+                type="email"
+                value={editForm.email ?? ''}
+                onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
+                required
+                className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-foreground mb-1">Phone</label>
+              <input
+                type="text"
+                value={editForm.phone ?? ''}
+                onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-foreground mb-1">Trust Level</label>
+              <input
+                type="text"
+                value={editForm.trust_level ?? ''}
+                onChange={(e) => setEditForm((f) => ({ ...f, trust_level: e.target.value }))}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-foreground mb-1">Tax ID</label>
+              <input
+                type="text"
+                value={editForm.tax_id ?? ''}
+                onChange={(e) => setEditForm((f) => ({ ...f, tax_id: e.target.value }))}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-foreground mb-1">Company Registration No.</label>
+              <input
+                type="text"
+                value={editForm.company_registration_number ?? ''}
+                onChange={(e) => setEditForm((f) => ({ ...f, company_registration_number: e.target.value }))}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-foreground mb-1">Company Address</label>
+              <input
+                type="text"
+                value={editForm.company_address ?? ''}
+                onChange={(e) => setEditForm((f) => ({ ...f, company_address: e.target.value }))}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <Button type="button" variant="outline" size="sm" onClick={() => setIsEditModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={updateUser.isPending} className="font-semibold">
+              {updateUser.isPending ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
       {/* ── Edit Credit Limit Modal ── */}
       <Modal
         isOpen={isCreditModalOpen}
@@ -331,6 +498,18 @@ export function UserDetailPage() {
         } mode?`}
         variant="warning"
         confirmText="Switch Billing Mode"
+      />
+
+      {/* ── Confirmation Modal for Delete ── */}
+      <ConfirmModal
+        isOpen={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => deleteUser.mutate(user.uuid, { onSuccess: () => navigate('/admin/users') })}
+        title={`Delete User: ${user.name}`}
+        description="This soft-deletes the advertiser account. It will no longer be able to sign in, but any active campaigns and its wallet balance are left as-is — cancel campaigns or suspend the account first if you need those frozen too. This can't be undone from the admin console."
+        variant="danger"
+        confirmText="Delete User"
+        isLoading={deleteUser.isPending}
       />
     </div>
   );

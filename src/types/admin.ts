@@ -101,6 +101,7 @@ export interface AdminUserDetail {
   id: number;
   uuid: string;
   name: string;
+  username: string;
   email: string;
   phone: string | null;
   billing_mode: 'wallet' | 'invoice';
@@ -127,6 +128,7 @@ export interface AdminUserDetail {
 export interface AdminUserActionResult {
   id: string;
   name: string;
+  username: string;
   email: string;
   phone: string | null;
   email_verified_at: string | null;
@@ -218,6 +220,16 @@ export interface ReferralPayoutRequest {
   created_at: string;
 }
 
+/** Curated advertiser summary embedded on Campaign — built from the `user` relation CampaignResource already eager-loads; not a full AdminUserDetail. */
+export interface CampaignAdvertiser {
+  id: string;
+  name: string;
+  username: string;
+  email: string;
+  trust_level: string;
+  is_suspended: boolean;
+}
+
 export interface Campaign {
   id: string;
   name: string;
@@ -225,6 +237,7 @@ export interface Campaign {
   status: CampaignStatus;
   campaign_type: CampaignType;
   user_id: string;
+  advertiser: CampaignAdvertiser | null;
   target_units: number;
   completed_units: number;
   unit_price_cents: number;

@@ -75,6 +75,47 @@ export function useUpdateBillingMode() {
   });
 }
 
+export interface UpdateUserPayload {
+  name?: string;
+  username?: string;
+  email?: string;
+  phone?: string | null;
+  company_registration_number?: string | null;
+  company_address?: string | null;
+  tax_id?: string | null;
+  trust_level?: string;
+}
+
+export function useUpdateUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ uuid, payload }: { uuid: string; payload: UpdateUserPayload }) =>
+      apiClient.patch<ApiEnvelope<AdminUserDetail>>(`/users/${uuid}`, payload).then((r) => r.data),
+    onSuccess: (_, { uuid }) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-user', uuid] });
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      toast.add({ title: 'User updated', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to update user', description: getErrorMessage(error), type: 'error' });
+    },
+  });
+}
+
+export function useDeleteUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (uuid: string) => apiClient.delete(`/users/${uuid}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      toast.add({ title: 'User deleted', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to delete user', description: getErrorMessage(error), type: 'error' });
+    },
+  });
+}
+
 export function useUpdateCreditLimit() {
   const queryClient = useQueryClient();
   return useMutation({
