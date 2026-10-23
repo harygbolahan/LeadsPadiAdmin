@@ -4,6 +4,7 @@ import { Lock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useResetPassword } from '@/hooks/api/useAuth';
 import { ApiError } from '@/lib/apiClient';
+import { BrandMark } from '@/components/layout/BrandMark';
 
 export function ResetPasswordPage() {
   const navigate = useNavigate();
@@ -54,9 +55,7 @@ export function ResetPasswordPage() {
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
       <div className="w-full max-w-md space-y-6 rounded-2xl border bg-card p-8 shadow-xl">
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground font-bold text-2xl shadow-lg mb-3">
-            C
-          </div>
+          <BrandMark className="mb-3 h-12 w-12 drop-shadow-lg" />
           <h1 className="text-xl font-bold text-foreground">Set New Admin Password</h1>
           <p className="text-xs text-muted-foreground mt-1">
             Choose a strong new password for your admin account.

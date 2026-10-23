@@ -121,7 +121,7 @@ export function Header({ onMenuClick }: HeaderProps) {
             </div>
             <div className="hidden md:flex flex-col text-left leading-none">
               <span className="text-xs font-semibold text-foreground">{admin?.name || 'Admin User'}</span>
-              <span className="text-[10px] text-muted-foreground mt-0.5">{admin?.email || 'admin@campaignhq.com'}</span>
+              <span className="text-[10px] text-muted-foreground mt-0.5">{admin?.email || 'admin@leadspadi.ng'}</span>
             </div>
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground ml-0.5" />
           </button>
@@ -132,7 +132,7 @@ export function Header({ onMenuClick }: HeaderProps) {
               <div className="absolute right-0 mt-2 w-56 rounded-xl border border-border bg-card p-1.5 shadow-md z-50">
                 <div className="px-3 py-2 border-b border-border mb-1">
                   <p className="text-xs font-semibold text-foreground truncate">{admin?.name || 'Admin Console'}</p>
-                  <p className="text-[11px] text-muted-foreground truncate mt-0.5">{admin?.email || 'admin@campaignhq.com'}</p>
+                  <p className="text-[11px] text-muted-foreground truncate mt-0.5">{admin?.email || 'admin@leadspadi.ng'}</p>
                 </div>
 
                 <Link

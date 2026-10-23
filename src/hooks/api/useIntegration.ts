@@ -6,7 +6,7 @@ import type { IntegrationConnection, UpdateIntegrationConnectionPayload } from '
 
 // ---- Integration Connection (settings.manage) ----
 //
-// Singleton resource (no id/uuid) linking this CampaignHQ instance to a
+// Singleton resource (no id/uuid) linking this LeadsPadi instance to a
 // partner's TaskFarm instance — mirrors the PlatformTreasury singleton shape.
 // The three values (base_url, api_key, webhook_secret) are produced on the
 // TaskFarm side via TaskFarmAdmin's "Add Source → Issue Key → Rotate Secret"

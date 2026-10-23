@@ -69,7 +69,7 @@ export function IntegrationConnectionPage() {
             TaskFarm Integration
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Connect this CampaignHQ instance to a partner's TaskFarm instance for campaign fulfillment.
+            Connect this LeadsPadi instance to a partner's TaskFarm instance for campaign fulfillment.
           </p>
         </div>
 

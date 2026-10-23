@@ -108,7 +108,7 @@ export function TicketListPage() {
   const getModeBadge = (mode: TicketMode) => {
     switch (mode) {
       case 'bot':
-        return { label: 'Bot Handling', className: 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20' };
+        return { label: 'Bot Handling', className: 'bg-primary/10 text-primary dark:text-[#E6BCFE] border border-primary/20' };
       case 'awaiting_human':
         return { label: 'Needs Human', className: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20' };
       case 'human':

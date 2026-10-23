@@ -4,6 +4,7 @@ import { Mail, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useForgotPassword } from '@/hooks/api/useAuth';
 import { ApiError } from '@/lib/apiClient';
+import { BrandMark } from '@/components/layout/BrandMark';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -26,9 +27,7 @@ export function ForgotPasswordPage() {
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
       <div className="w-full max-w-md space-y-6 rounded-2xl border bg-card p-8 shadow-xl">
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground font-bold text-2xl shadow-lg mb-3">
-            C
-          </div>
+          <BrandMark className="mb-3 h-12 w-12 drop-shadow-lg" />
           <h1 className="text-xl font-bold text-foreground">Forgot Admin Password</h1>
           <p className="text-xs text-muted-foreground mt-1">
             Enter your admin email to receive a password reset link.
@@ -64,7 +63,7 @@ export function ForgotPasswordPage() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@campaignhq.ng"
+                  placeholder="admin@leadspadi.ng"
                   required
                   autoComplete="username"
                   className="w-full rounded-lg border bg-background pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"

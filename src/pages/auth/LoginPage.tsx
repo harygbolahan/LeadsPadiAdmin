@@ -4,6 +4,7 @@ import { ShieldCheck, KeyRound, ArrowRight, Lock, Mail, AlertCircle, Sparkles } 
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/stores/authStore';
 import { ApiError } from '@/lib/apiClient';
+import { BrandMark } from '@/components/layout/BrandMark';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -65,24 +66,22 @@ export function LoginPage() {
     <div className="flex min-h-screen bg-background">
       {/* ── Left branding panel (desktop only) ── */}
       <div className="hidden lg:flex lg:w-[42%] xl:w-[46%] relative flex-col justify-between p-12 overflow-hidden"
-        style={{ background: 'linear-gradient(145deg, #1a1136 0%, #2d1f6e 50%, #111827 100%)' }}
+        style={{ background: 'linear-gradient(145deg, #12012D 0%, #2B1166 55%, #12012D 100%)' }}
       >
         {/* Background decoration */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
           <div className="absolute -top-32 -left-32 h-96 w-96 rounded-full opacity-20"
-            style={{ background: 'radial-gradient(circle, #5C4FCB 0%, transparent 70%)' }} />
+            style={{ background: 'radial-gradient(circle, #8A5DF6 0%, transparent 70%)' }} />
           <div className="absolute bottom-0 right-0 h-80 w-80 rounded-full opacity-15"
-            style={{ background: 'radial-gradient(circle, #818CF8 0%, transparent 70%)' }} />
+            style={{ background: 'radial-gradient(circle, #E6BCFE 0%, transparent 70%)' }} />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[500px] w-[500px] rounded-full opacity-5 border border-white" />
         </div>
 
         {/* Logo */}
         <div className="relative flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary text-white font-extrabold text-lg shadow-lg">
-            C
-          </div>
+          <BrandMark tone="onDark" className="h-10 w-10 shrink-0" />
           <div>
-            <p className="text-white font-bold text-lg leading-tight tracking-tight">CampaignHQ</p>
+            <p className="text-white font-bold text-lg leading-tight tracking-tight">LeadsPadi</p>
             <p className="text-white/40 text-[11px] font-semibold uppercase tracking-widest">Admin Console</p>
           </div>
         </div>
@@ -95,11 +94,11 @@ export function LoginPage() {
           </div>
           <h2 className="text-4xl font-extrabold text-white leading-tight tracking-tight">
             Command your<br />
-            <span style={{ color: '#818CF8' }}>campaign platform</span><br />
+            <span style={{ color: '#E6BCFE' }}>campaign platform</span><br />
             with confidence.
           </h2>
           <p className="text-white/50 text-sm leading-relaxed max-w-xs">
-            The CampaignHQ Admin Console gives you full visibility and control over campaigns, advertisers, finances, and platform health.
+            The LeadsPadi Admin Console gives you full visibility and control over campaigns, advertisers, finances, and platform health.
           </p>
 
           {/* Feature pills */}
@@ -114,7 +113,7 @@ export function LoginPage() {
 
         {/* Footer */}
         <p className="relative text-xs text-white/25 font-medium">
-          © {new Date().getFullYear()} CampaignHQ. All rights reserved.
+          © {new Date().getFullYear()} LeadsPadi. All rights reserved.
         </p>
       </div>
 
@@ -123,11 +122,9 @@ export function LoginPage() {
         <div className="w-full max-w-md space-y-7">
           {/* Mobile brand mark */}
           <div className="flex items-center gap-3 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white font-extrabold text-base shadow-md">
-              C
-            </div>
+            <BrandMark className="h-9 w-9 shrink-0" />
             <div>
-              <p className="font-bold text-foreground text-sm leading-tight">CampaignHQ</p>
+              <p className="font-bold text-foreground text-sm leading-tight">LeadsPadi</p>
               <p className="text-muted-foreground text-[10px] font-semibold uppercase tracking-widest">Admin Console</p>
             </div>
           </div>
@@ -165,7 +162,7 @@ export function LoginPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@campaignhq.ng"
+                    placeholder="admin@leadspadi.ng"
                     required
                     autoComplete="username"
                     className="w-full h-11 rounded-xl border border-border bg-background pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors"

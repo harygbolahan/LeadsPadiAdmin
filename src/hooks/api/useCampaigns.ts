@@ -4,7 +4,7 @@ import { toast } from '@/components/ui/toast';
 import { getErrorMessage } from '@/lib/errorMessage';
 import type { Campaign, CampaignType, Platform } from '@/types/admin';
 
-// ---- Platforms (settings.manage) — CampaignHQ owns this catalog; every
+// ---- Platforms (settings.manage) — LeadsPadi owns this catalog; every
 // write pushes to TaskFarm instantly (see PlatformService on the backend). ----
 
 export function usePlatforms() {
@@ -114,7 +114,7 @@ export interface CampaignTypePayload {
   unit_label: string;
   default_unit_price_cents: number;
   sort_order?: number;
-  /** What CampaignHQ pays the fulfillment partner per unit, in cents. Null lets the partner's own default rate apply. */
+  /** What LeadsPadi pays the fulfillment partner per unit, in cents. Null lets the partner's own default rate apply. */
   payout_rate_cents?: number | null;
 }
 

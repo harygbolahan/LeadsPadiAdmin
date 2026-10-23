@@ -48,40 +48,47 @@
     --radius-4xl: calc(var(--radius) * 2.4);
 }
 
+/*
+ * LeadsPadi brand palette (from the artwork in /assets), shared with the user app:
+ *   Indigo #12012D (text, sidebar) · Violet #8A5DF6 (primary) · Lavender #E6BCFE (accent)
+ * Light-mode primary is the violet stepped down to #8450F3 so white text passes AA
+ * (4.75:1). Neutrals are tinted toward the brand hue instead of slate.
+ */
 :root {
-    /* Page canvas — subtle cool grey, not pure white */
-    --background: #F4F6FA;
-    --foreground: #111827;
+    /* Page canvas — faint lavender wash, not pure white */
+    --background: #F8F7FE;
+    --foreground: #12012D;
 
-    /* Cards sit on the grey canvas as white surfaces */
+    /* Cards sit on the canvas as white surfaces */
     --card: #FFFFFF;
-    --card-foreground: #111827;
+    --card-foreground: #12012D;
 
     --popover: #FFFFFF;
-    --popover-foreground: #111827;
+    --popover-foreground: #12012D;
 
-    /* Brand primary: indigo-purple */
-    --primary: #5C4FCB;
+    /* Brand primary: violet */
+    --primary: #8450F3;
     --primary-foreground: #ffffff;
 
-    --secondary: #EEF0F8;
-    --secondary-foreground: #5C4FCB;
+    --secondary: #F3F1FA;
+    --secondary-foreground: #682BD0;
 
-    --muted: #F0F2F7;
-    --muted-foreground: #6B7280;
+    --muted: #F3F1FA;
+    --muted-foreground: #655F78;
 
-    --accent: #EEF0F8;
-    --accent-foreground: #5C4FCB;
+    /* Accent: soft lavender wash for hover / selected rows */
+    --accent: #F3E7FF;
+    --accent-foreground: #34136B;
 
     --destructive: oklch(0.577 0.245 27.325);
 
     /* Subtle but visible border */
-    --border: #E2E5EC;
-    --input: #E2E5EC;
-    --ring: #5C4FCB;
+    --border: #E3E1EF;
+    --input: #E3E1EF;
+    --ring: #8450F3;
 
-    --chart-1: #5C4FCB;
-    --chart-2: #818CF8;
+    --chart-1: #8450F3;
+    --chart-2: #CA8DEF;
     --chart-3: #34D399;
     --chart-4: #F59E0B;
     --chart-5: #F87171;
@@ -89,59 +96,59 @@
     /* Larger radius for a premium rounded look (~14px) */
     --radius: 0.875rem;
 
-    /* Dark charcoal sidebar */
-    --sidebar: #111827;
-    --sidebar-foreground: #F9FAFB;
-    --sidebar-primary: #5C4FCB;
+    /* Brand-indigo sidebar */
+    --sidebar: #12012D;
+    --sidebar-foreground: #F8F5FC;
+    --sidebar-primary: #8A5DF6;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: rgba(255, 255, 255, 0.08);
-    --sidebar-accent-foreground: #F9FAFB;
-    --sidebar-border: rgba(255, 255, 255, 0.07);
-    --sidebar-ring: #5C4FCB;
+    --sidebar-accent: rgba(230, 188, 254, 0.10);
+    --sidebar-accent-foreground: #F8F5FC;
+    --sidebar-border: rgba(230, 188, 254, 0.10);
+    --sidebar-ring: #8A5DF6;
 }
 
 .dark {
-    --background: #0D0F14;
-    --foreground: #F9FAFB;
+    --background: #0D0026;
+    --foreground: #F8F5FC;
 
-    --card: #161B26;
-    --card-foreground: #F9FAFB;
+    --card: #180635;
+    --card-foreground: #F8F5FC;
 
-    --popover: #1C2333;
-    --popover-foreground: #F9FAFB;
+    --popover: #1F0C3F;
+    --popover-foreground: #F8F5FC;
 
-    --primary: #7C6FE8;
+    --primary: #8A5DF6;
     --primary-foreground: #ffffff;
 
-    --secondary: #1E2130;
-    --secondary-foreground: #C4BFFE;
+    --secondary: #22163C;
+    --secondary-foreground: #E6BCFE;
 
-    --muted: #1A1F2E;
-    --muted-foreground: #9CA3AF;
+    --muted: #22163C;
+    --muted-foreground: #A6A0BC;
 
-    --accent: #1E2130;
-    --accent-foreground: #C4BFFE;
+    --accent: #2E1A54;
+    --accent-foreground: #E6BCFE;
 
     --destructive: oklch(0.704 0.191 22.216);
 
-    --border: rgba(255, 255, 255, 0.08);
-    --input: rgba(255, 255, 255, 0.10);
-    --ring: #7C6FE8;
+    --border: rgba(255, 255, 255, 0.10);
+    --input: rgba(255, 255, 255, 0.12);
+    --ring: #8A5DF6;
 
-    --chart-1: #7C6FE8;
-    --chart-2: #818CF8;
+    --chart-1: #8A5DF6;
+    --chart-2: #E6BCFE;
     --chart-3: #34D399;
     --chart-4: #F59E0B;
     --chart-5: #F87171;
 
-    --sidebar: #0D0F14;
-    --sidebar-foreground: #F9FAFB;
-    --sidebar-primary: #7C6FE8;
+    --sidebar: #12012D;
+    --sidebar-foreground: #F8F5FC;
+    --sidebar-primary: #8A5DF6;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: rgba(255, 255, 255, 0.06);
-    --sidebar-accent-foreground: #F9FAFB;
-    --sidebar-border: rgba(255, 255, 255, 0.06);
-    --sidebar-ring: #7C6FE8;
+    --sidebar-accent: rgba(230, 188, 254, 0.10);
+    --sidebar-accent-foreground: #F8F5FC;
+    --sidebar-border: rgba(230, 188, 254, 0.10);
+    --sidebar-ring: #8A5DF6;
 }
 
 @layer base {
@@ -159,12 +166,12 @@
 @layer utilities {
   /* Soft card shadow — primary utility for all cards */
   .shadow-card {
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 1px 3px rgba(18, 1, 45, 0.04), 0 4px 16px rgba(18, 1, 45, 0.06);
   }
   .shadow-card-hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08), 0 12px 32px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 4px 12px rgba(18, 1, 45, 0.08), 0 12px 32px rgba(18, 1, 45, 0.08);
   }
   .shadow-card-lg {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 16px 40px rgba(0, 0, 0, 0.10);
+    box-shadow: 0 2px 8px rgba(18, 1, 45, 0.06), 0 16px 40px rgba(18, 1, 45, 0.10);
   }
 }

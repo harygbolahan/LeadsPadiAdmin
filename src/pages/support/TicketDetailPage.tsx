@@ -311,7 +311,7 @@ export function TicketDetailPage() {
                                 <ShieldCheck className="h-3 w-3 mr-1" /> Official Staff Reply
                               </Badge>
                             ) : isBot ? (
-                              <Badge className="bg-violet-500/10 text-violet-600 dark:text-violet-400 text-[10px] font-bold border border-violet-500/20 px-2 py-0.2">
+                              <Badge className="bg-primary/10 text-primary dark:text-[#E6BCFE] text-[10px] font-bold border border-primary/20 px-2 py-0.2">
                                 Bot Reply
                               </Badge>
                             ) : (

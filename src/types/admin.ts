@@ -181,7 +181,7 @@ export interface CampaignType {
   integration_task_type: string | null;
   /** Read-only — set the instant this CampaignType is pushed to TaskFarm. */
   integration_category_uuid: string | null;
-  /** Admin-editable — cents CampaignHQ pays the fulfillment partner per unit. Null means the partner's own default rate applies. */
+  /** Admin-editable — cents LeadsPadi pays the fulfillment partner per unit. Null means the partner's own default rate applies. */
   payout_rate_cents: number | null;
   /** Timestamp of the last successful push to TaskFarm. */
   payout_rate_synced_at: string | null;
@@ -367,7 +367,7 @@ export interface UpdatePaymentProviderPayload {
 }
 
 /**
- * Singleton connection record linking this CampaignHQ instance to a partner's
+ * Singleton connection record linking this LeadsPadi instance to a partner's
  * TaskFarm instance (base URL + api_key + webhook_secret, produced by
  * TaskFarmAdmin's "Add Source → Issue Key → Rotate Secret" flow). Write-only
  * for secrets — the API never returns raw values, only which keys are set.

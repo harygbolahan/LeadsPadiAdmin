@@ -3,6 +3,7 @@ import { ShieldAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { TwoFactorEnrollment } from '@/components/auth/TwoFactorEnrollment';
 import { useAuthStore } from '@/stores/authStore';
+import { BrandMark } from '@/components/layout/BrandMark';
 
 export function TwoFactorSetupPage() {
   const navigate = useNavigate();
@@ -19,9 +20,7 @@ export function TwoFactorSetupPage() {
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
       <div className="w-full max-w-md space-y-6 rounded-2xl border border-border bg-card p-8 shadow-xl">
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground font-bold text-2xl shadow-lg mb-3">
-            C
-          </div>
+          <BrandMark className="mb-3 h-12 w-12 drop-shadow-lg" />
           <h1 className="text-xl font-bold text-foreground">Two-Factor Authentication Required</h1>
           <Badge variant="warning" className="mt-3 gap-1">
             <ShieldAlert className="h-3.5 w-3.5" />

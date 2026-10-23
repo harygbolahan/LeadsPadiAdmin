@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import type { Permission } from '@/types/admin';
 import { Button } from '@/components/ui/button';
+import { BrandMark } from '@/components/layout/BrandMark';
 
 interface NavItem {
   label: string;
@@ -140,14 +141,10 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
       <div className="flex h-16 items-center justify-between px-5 border-b border-white/7">
         <div className="flex items-center gap-3">
           {/* Logo mark */}
-          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sidebar-primary text-white font-extrabold text-base shadow-lg shadow-sidebar-primary/40">
-            C
-            {/* Glow accent */}
-            <span className="absolute inset-0 rounded-xl opacity-30 blur-sm bg-sidebar-primary" />
-          </div>
+          <BrandMark tone="onDark" className="h-9 w-9 shrink-0" />
           <div className="flex flex-col leading-none">
             <span className="font-bold text-white text-[15px] tracking-tight">
-              CampaignHQ
+              LeadsPadi
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-widest text-sidebar-primary mt-0.5">
               Admin Console

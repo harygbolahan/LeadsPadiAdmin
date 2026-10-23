@@ -5,7 +5,7 @@ import { getAuthToken } from '@/lib/apiClient';
 
 // `VITE_API_URL` already ends in `/admin` (e.g. `http://127.0.0.1:8000/api/v1/admin`),
 // but the broadcasting-auth route is registered at the bare `/api/v1/broadcasting/auth`
-// on the backend (see CampaignHQBackend bootstrap/app.php's withBroadcasting() call).
+// on the backend (see LeadsPadiBackend bootstrap/app.php's withBroadcasting() call).
 // Strip a trailing `/admin` before appending `/broadcasting/auth`, or private-channel
 // auth silently 404s for every admin.
 function getBroadcastAuthUrl(): string {
