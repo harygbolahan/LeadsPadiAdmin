@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Plus, Edit2, Trash2, UserPlus, Check, Users, Zap } from 'lucide-react';
+import { ShieldCheck, Plus, Edit2, Trash2, Users, Zap } from 'lucide-react';
 import {
   useRoles,
   usePermissionCatalog,
   useCreateRole,
   useUpdateRolePermissions,
   useDeleteRole,
-  useAssignAdminRole,
 } from '@/hooks/api/useRoles';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
@@ -15,6 +14,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { ApiError } from '@/lib/apiClient';
 import { SYSTEM_ROLE_NAMES, type Permission, type Role } from '@/types/admin';
+import { TeamMembersSection } from './TeamMembersSection';
 
 export function RolesPage() {
   const { data: roles = [] } = useRoles();
@@ -22,7 +22,6 @@ export function RolesPage() {
   const createRole = useCreateRole();
   const updateRolePermissions = useUpdateRolePermissions();
   const deleteRole = useDeleteRole();
-  const assignAdminRole = useAssignAdminRole();
   const canManage = useAdminPermission('roles.manage');
 
   // Modal state
@@ -34,12 +33,6 @@ export function RolesPage() {
   const [roleName, setRoleName] = useState('');
   const [selectedPermissions, setSelectedPermissions] = useState<Permission[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
-
-  // Assign Role to Admin User by UUID state
-  const [targetAdminUuid, setTargetAdminUuid] = useState('');
-  const [assignedRoleName, setAssignedRoleName] = useState('');
-  const [assignError, setAssignError] = useState('');
-  const [assignSuccess, setAssignSuccess] = useState(false);
 
   const openCreateModal = () => {
     setRoleName('');
@@ -87,19 +80,6 @@ export function RolesPage() {
       setEditingRole(null);
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
-    }
-  };
-
-  const handleAssignRoleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!targetAdminUuid || !assignedRoleName) return;
-    setAssignError('');
-    try {
-      await assignAdminRole.mutateAsync({ adminUserId: targetAdminUuid.trim(), role: assignedRoleName });
-      setAssignSuccess(true);
-      setTimeout(() => setAssignSuccess(false), 2500);
-    } catch (err) {
-      setAssignError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
     }
   };
 
@@ -262,62 +242,8 @@ export function RolesPage() {
         confirmText="Delete Role"
       />
 
-      {/* Assign Role to Admin User Section */}
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-xs space-y-4">
-        <div>
-          <h2 className="text-lg font-black text-foreground flex items-center gap-2 tracking-tight">
-            <UserPlus className="h-5 w-5 text-primary" />
-            Assign Role to Team Member
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Enter an administrator user's unique ID to update their assigned system role and access scope.
-          </p>
-        </div>
-
-        {assignError && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs font-bold text-rose-600 dark:text-rose-400">
-            {assignError}
-          </div>
-        )}
-
-        <form onSubmit={handleAssignRoleSubmit} className="flex flex-col sm:flex-row items-end gap-3 max-w-xl">
-          <div className="flex-1 w-full">
-            <label className="block text-xs font-bold text-foreground mb-1">
-              Admin User ID (UUID)
-            </label>
-            <input
-              type="text"
-              value={targetAdminUuid}
-              onChange={(e) => setTargetAdminUuid(e.target.value)}
-              placeholder="e.g. 9d2f4a1c-6e3b-4a5d-8c9f-1b2a3c4d5e6f"
-              required
-              className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-xs font-mono font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
-            />
-          </div>
-
-          <div className="w-full sm:w-48">
-            <label className="block text-xs font-bold text-foreground mb-1">Select Role</label>
-            <select
-              value={assignedRoleName}
-              onChange={(e) => setAssignedRoleName(e.target.value)}
-              required
-              className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
-            >
-              <option value="" disabled>Choose a role...</option>
-              {roles.map((r) => (
-                <option key={r.id} value={r.name}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <Button type="submit" disabled={assignAdminRole.isPending} className="gap-2 shrink-0 font-bold h-10 px-5 shadow-xs">
-            {assignSuccess ? <Check className="h-4 w-4 text-emerald-400" /> : null}
-            {assignSuccess ? 'Role Assigned!' : assignAdminRole.isPending ? 'Assigning...' : 'Assign Role'}
-          </Button>
-        </form>
-      </div>
+      {/* Team Members */}
+      {canManage && <TeamMembersSection roles={roles} />}
 
       {/* Create Role Modal */}
       <Modal

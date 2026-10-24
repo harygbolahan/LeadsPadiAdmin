@@ -65,13 +65,54 @@ export function useDeleteRole() {
   });
 }
 
+export function useAdminTeam() {
+  return useQuery({
+    queryKey: ['admin-team'],
+    queryFn: async () => (await apiClient.get<ApiEnvelope<AdminUser[]>>('/admin-users')).data,
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateAdminUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { name: string; email: string; password: string; role: string }) =>
+      apiClient.post<ApiEnvelope<AdminUser>>('/admin-users', payload).then((r) => r.data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-team'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-roles'] });
+      toast.add({ title: 'Team member added', type: 'success' });
+    },
+  });
+}
+
+export function useUpdateAdminStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ adminUserId, isActive }: { adminUserId: string; isActive: boolean }) =>
+      apiClient
+        .patch<ApiEnvelope<AdminUser>>(`/admin-users/${adminUserId}/status`, { is_active: isActive })
+        .then((r) => r.data),
+    onSuccess: (admin) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-team'] });
+      toast.add({ title: admin.is_active ? 'Team member reactivated' : 'Team member deactivated', type: 'success' });
+    },
+    onError: (error) => {
+      toast.add({ title: 'Failed to update team member', description: getErrorMessage(error), type: 'error' });
+    },
+  });
+}
+
 export function useAssignAdminRole() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ adminUserId, role }: { adminUserId: string; role: string }) =>
       apiClient
         .patch<ApiEnvelope<AdminUser>>(`/admin-users/${adminUserId}/roles`, { role })
         .then((r) => r.data),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-team'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-roles'] });
       toast.add({ title: 'Admin role assigned', type: 'success' });
     },
     onError: (error) => {
