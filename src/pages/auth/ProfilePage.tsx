@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, KeyRound, Smartphone, Trash2, CheckCircle2, Lock } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
-import { useSessions, useRevokeSession, useDisableTwoFactor } from '@/hooks/api/useAuth';
+import { useSessions, useRevokeSession, useDisableTwoFactor, useChangePassword } from '@/hooks/api/useAuth';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/Modal';
@@ -22,9 +22,43 @@ export function ProfilePage() {
   const [reAuthPassword, setReAuthPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
+  const changePassword = useChangePassword();
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+
   const handleEnableComplete = () => {
     if (admin) setAdmin({ ...admin, two_factor_enabled: true });
     setIs2FAModalOpen(false);
+  };
+
+  const openPasswordModal = () => {
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordError('');
+    setIsPasswordModalOpen(true);
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordError('');
+    if (newPassword !== confirmPassword) {
+      setPasswordError('The new passwords do not match.');
+      return;
+    }
+    try {
+      await changePassword.mutateAsync({
+        current_password: currentPassword,
+        password: newPassword,
+        password_confirmation: confirmPassword,
+      });
+      setIsPasswordModalOpen(false);
+    } catch (err) {
+      setPasswordError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
   };
 
   const handleDisable2FA = async (e: React.FormEvent) => {
@@ -74,6 +108,27 @@ export function ProfilePage() {
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Password Section */}
+      <div className="rounded-2xl border bg-card p-6 shadow-xs">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-foreground">Password</h3>
+              <p className="text-xs text-muted-foreground">
+                Signed in with a temporary password? Replace it with one only you know.
+              </p>
+            </div>
+          </div>
+          <Button variant="outline" size="sm" onClick={openPasswordModal} className="gap-2 shrink-0">
+            <KeyRound className="h-4 w-4" />
+            Change Password
+          </Button>
         </div>
       </div>
 
@@ -207,6 +262,54 @@ export function ProfilePage() {
         description="Scan the QR code or copy the secret key into your TOTP Authenticator app."
       >
         <TwoFactorEnrollment onComplete={handleEnableComplete} onCancel={() => setIs2FAModalOpen(false)} />
+      </Modal>
+
+      {/* Change Password Modal */}
+      <Modal
+        isOpen={isPasswordModalOpen}
+        onClose={() => setIsPasswordModalOpen(false)}
+        title="Change Password"
+        description="Your other sessions will be signed out. This device stays signed in."
+      >
+        <form onSubmit={handleChangePassword} className="space-y-4 pt-2">
+          {passwordError && (
+            <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-3 text-xs text-rose-600">
+              {passwordError}
+            </div>
+          )}
+
+          {[
+            { label: 'Current Password', value: currentPassword, set: setCurrentPassword, autoComplete: 'current-password' },
+            { label: 'New Password', value: newPassword, set: setNewPassword, autoComplete: 'new-password' },
+            { label: 'Confirm New Password', value: confirmPassword, set: setConfirmPassword, autoComplete: 'new-password' },
+          ].map((field) => (
+            <div key={field.label}>
+              <label className="block text-xs font-semibold text-foreground mb-1">{field.label}</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                <input
+                  type="password"
+                  value={field.value}
+                  onChange={(e) => field.set(e.target.value)}
+                  required
+                  minLength={field.autoComplete === 'new-password' ? 8 : undefined}
+                  autoComplete={field.autoComplete}
+                  className="w-full rounded-lg border bg-background pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+            </div>
+          ))}
+          <p className="text-[11px] text-muted-foreground">At least 8 characters.</p>
+
+          <div className="flex justify-end gap-2 pt-2 border-t">
+            <Button type="button" variant="outline" onClick={() => setIsPasswordModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={changePassword.isPending}>
+              {changePassword.isPending ? 'Saving...' : 'Change Password'}
+            </Button>
+          </div>
+        </form>
       </Modal>
 
       {/* Disable 2FA Modal */}

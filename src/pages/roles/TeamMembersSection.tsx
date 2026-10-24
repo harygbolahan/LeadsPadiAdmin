@@ -185,7 +185,7 @@ export function TeamMembersSection({ roles }: { roles: Role[] }) {
         title={created ? 'Team Member Added' : 'Add Team Member'}
         description={
           created
-            ? 'Share these sign-in details with them. The password is not shown again.'
+            ? 'Share these sign-in details with them. The password is not shown again; they can change it from their profile after signing in.'
             : 'Creates an admin login for this console. They sign in with the email and temporary password below.'
         }
       >

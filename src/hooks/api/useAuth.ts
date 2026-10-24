@@ -95,3 +95,16 @@ export function useDisableTwoFactor() {
     },
   });
 }
+
+export function useChangePassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { current_password: string; password: string; password_confirmation: string }) =>
+      apiClient.patch<ApiMessage>('/auth/password', payload),
+    onSuccess: () => {
+      // Every other session is revoked server-side.
+      queryClient.invalidateQueries({ queryKey: ['admin-sessions'] });
+      toast.add({ title: 'Password changed', description: 'Your other sessions have been signed out.', type: 'success' });
+    },
+  });
+}
