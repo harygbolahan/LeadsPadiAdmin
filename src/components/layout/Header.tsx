@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Shield, Moon, Sun, UserCheck, LogOut, ChevronDown, Menu, Search } from 'lucide-react';
+import { Shield, UserCheck, LogOut, ChevronDown, Menu, Search } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { Button } from '@/components/ui/button';
 
@@ -13,26 +13,8 @@ export function Header({ onMenuClick }: HeaderProps) {
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
 
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    const stored = localStorage.getItem('admin_theme');
-    if (stored) return stored === 'dark';
-    return document.documentElement.classList.contains('dark');
-  });
-
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
-
-  const toggleDarkMode = () => {
-    if (isDarkMode) {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('admin_theme', 'light');
-      setIsDarkMode(false);
-    } else {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('admin_theme', 'dark');
-      setIsDarkMode(true);
-    }
-  };
 
   const handleLogout = async () => {
     setShowUserDropdown(false);
@@ -80,7 +62,7 @@ export function Header({ onMenuClick }: HeaderProps) {
         </form>
       </div>
 
-      {/* Right: Role indicator + Theme toggle + User Profile */}
+      {/* Right: Role indicator + User Profile */}
       <div className="flex items-center gap-2.5 shrink-0">
         
         {/* Role badge */}
@@ -90,21 +72,6 @@ export function Header({ onMenuClick }: HeaderProps) {
             {admin?.roles.join(', ') || 'Super Admin'}
           </span>
         </div>
-
-        {/* Dark mode toggle */}
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={toggleDarkMode}
-          className="h-9 w-9 p-0 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer shrink-0"
-          aria-label="Toggle dark mode"
-        >
-          {isDarkMode ? (
-            <Sun className="h-4 w-4 text-amber-400" />
-          ) : (
-            <Moon className="h-4 w-4 text-slate-700" />
-          )}
-        </Button>
 
         {/* Divider */}
         <div className="h-5 w-px bg-border mx-0.5" />
