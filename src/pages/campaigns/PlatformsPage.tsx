@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router-dom';
-import { Globe, Plus, Edit2, Power, CheckCircle, Link2, Trash2 } from 'lucide-react';
+import { Globe, Plus, Edit2, Power, CheckCircle, Link2, Trash2, RefreshCw } from 'lucide-react';
 import {
   usePlatforms,
   useDisablePlatform,
   useEnablePlatform,
   useDeletePlatform,
 } from '@/hooks/api/useCampaigns';
+import { useSyncPendingIntegration } from '@/hooks/api/useIntegration';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { ApiError } from '@/lib/apiClient';
 import { Badge } from '@/components/ui/Badge';
@@ -18,7 +19,9 @@ export function PlatformsPage() {
   const disablePlatform = useDisablePlatform();
   const enablePlatform = useEnablePlatform();
   const deletePlatform = useDeletePlatform();
+  const syncPending = useSyncPendingIntegration();
   const canManage = useAdminPermission('settings.manage');
+  const unsyncedCount = platforms.filter((p) => !p.integration_category_uuid).length;
 
   const handleDelete = async (id: string, name: string) => {
     if (!window.confirm(`Delete "${name}"? This also deletes the matching TaskCategory on TaskFarm.`)) return;
@@ -46,9 +49,22 @@ export function PlatformsPage() {
           </div>
         </div>
         {canManage && (
-          <Button onClick={() => navigate('/admin/platforms/new')} className="gap-2 shrink-0">
-            <Plus className="h-4 w-4" /> Add Platform
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            {unsyncedCount > 0 && (
+              <Button
+                variant="outline"
+                disabled={syncPending.isPending}
+                onClick={() => syncPending.mutate()}
+                className="gap-2"
+              >
+                <RefreshCw className={`h-4 w-4 ${syncPending.isPending ? 'animate-spin' : ''}`} />
+                {syncPending.isPending ? 'Syncing…' : `Sync now (${unsyncedCount})`}
+              </Button>
+            )}
+            <Button onClick={() => navigate('/admin/platforms/new')} className="gap-2">
+              <Plus className="h-4 w-4" /> Add Platform
+            </Button>
+          </div>
         )}
       </div>
 
@@ -122,9 +138,19 @@ export function PlatformsPage() {
                         <CheckCircle className="h-3.5 w-3.5" /> Synced
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                        <Link2 className="h-3.5 w-3.5" /> Not synced yet
-                      </span>
+                      <div className="space-y-0.5">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                          <Link2 className="h-3.5 w-3.5" /> Not synced yet
+                        </span>
+                        {p.sync_error && (
+                          <p
+                            title={p.sync_error}
+                            className="max-w-[260px] truncate text-[11px] text-rose-600 dark:text-rose-400"
+                          >
+                            {p.sync_error}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </TableCell>
                   <TableCell className="py-4">

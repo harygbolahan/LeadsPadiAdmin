@@ -162,6 +162,8 @@ export interface Platform {
   is_enabled: boolean;
   /** Read-only — TaskFarm's TaskCategory.uuid, set the instant this Platform is pushed. */
   integration_category_uuid: string | null;
+  /** Read-only — why the last push to TaskFarm failed; present only while the platform is unsynced. */
+  sync_error?: string | null;
 }
 
 export interface CampaignType {
@@ -378,10 +380,25 @@ export interface IntegrationConnection {
   /** Subset of ['api_key', 'webhook_secret'] — whichever secrets currently have a value. */
   secrets_configured: string[];
   updated_at: string | null;
+  /** Only on a save that changed the base URL / API key: result of pushing everything that hadn't reached TaskFarm. */
+  sync?: IntegrationSyncSummary;
+}
+
+export interface IntegrationSyncSummary {
+  attempted: number;
+  succeeded: number;
+  failed: number;
+}
+
+export interface IntegrationConnectionTestResult {
+  ok: boolean;
+  error: string | null;
 }
 
 export interface UpdateIntegrationConnectionPayload {
   base_url?: string;
+  /** Save even if the pre-save connection test fails (e.g. TaskFarm is down right now). */
+  skip_connection_test?: boolean;
   /** Merged over existing secrets server-side — omit a key to leave it untouched, send '' to clear it. */
   secrets?: {
     api_key?: string;

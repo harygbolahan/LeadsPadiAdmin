@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { Link2, Check, KeyRound, Eye, EyeOff, AlertCircle, Info } from 'lucide-react';
-import { useIntegrationConnection, useUpdateIntegrationConnection } from '@/hooks/api/useIntegration';
+import { Link2, Check, KeyRound, Eye, EyeOff, AlertCircle, Info, Plug } from 'lucide-react';
+import {
+  useIntegrationConnection,
+  useTestIntegrationConnection,
+  useUpdateIntegrationConnection,
+} from '@/hooks/api/useIntegration';
 import { useAdminPermission } from '@/hooks/useAdminPermission';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/button';
@@ -15,6 +19,7 @@ const SECRET_FIELDS = [
 export function IntegrationConnectionPage() {
   const { data: connection, isLoading, error } = useIntegrationConnection();
   const updateConnection = useUpdateIntegrationConnection();
+  const testConnection = useTestIntegrationConnection();
   const canManage = useAdminPermission('settings.manage');
 
   const [baseUrlDraft, setBaseUrlDraft] = useState<string | null>(null);
@@ -22,6 +27,10 @@ export function IntegrationConnectionPage() {
   const [showSecret, setShowSecret] = useState<Record<string, boolean>>({});
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  // Set when the server's pre-save connection test (422) rejected the save, so
+  // "Save anyway" can be offered; unrelated failures don't get that option.
+  const [testRejected, setTestRejected] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   const baseUrlValue = baseUrlDraft ?? connection?.base_url ?? '';
 
@@ -37,9 +46,11 @@ export function IntegrationConnectionPage() {
   const hasSecretDraftValue = Object.values(secretDrafts).some((v) => v.trim() !== '');
   const hasChanges = hasBaseUrlChange || hasSecretDraftValue;
 
-  const handleSave = async () => {
+  const handleSave = async (skipConnectionTest = false) => {
     if (!hasChanges) return;
     setErrorMsg('');
+    setTestRejected(false);
+    setTestResult(null);
 
     const secrets = Object.fromEntries(Object.entries(secretDrafts).filter(([, v]) => v.trim() !== ''));
 
@@ -47,6 +58,7 @@ export function IntegrationConnectionPage() {
       await updateConnection.mutateAsync({
         ...(hasBaseUrlChange ? { base_url: baseUrlDraft!.trim() } : {}),
         ...(Object.keys(secrets).length > 0 ? { secrets } : {}),
+        ...(skipConnectionTest ? { skip_connection_test: true } : {}),
       });
       setBaseUrlDraft(null);
       setSecretDrafts({});
@@ -54,7 +66,25 @@ export function IntegrationConnectionPage() {
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : 'Failed to save integration connection.');
+      setTestRejected(err instanceof ApiError && err.status === 422 && Boolean(err.errors?.base_url));
     }
+  };
+
+  // Tests the values currently typed in; fields left untouched fall back to
+  // the stored ones server-side.
+  const handleTest = async () => {
+    setTestResult(null);
+    const apiKey = secretDrafts.api_key?.trim();
+
+    const result = await testConnection.mutateAsync({
+      ...(baseUrlDraft !== null && baseUrlDraft.trim() !== '' ? { base_url: baseUrlDraft.trim() } : {}),
+      ...(apiKey ? { api_key: apiKey } : {}),
+    });
+    setTestResult(
+      result.ok
+        ? { ok: true, message: 'TaskFarm is reachable and the API key has every ability LeadsPadi needs.' }
+        : { ok: false, message: result.error ?? 'The connection test failed.' },
+    );
   };
 
   return (
@@ -122,7 +152,32 @@ export function IntegrationConnectionPage() {
             {errorMsg && (
               <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0" />
-                <span>{errorMsg}</span>
+                <span className="flex-1">{errorMsg}</span>
+                {testRejected && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={updateConnection.isPending}
+                    onClick={() => handleSave(true)}
+                    className="shrink-0 rounded-lg text-[11px]"
+                  >
+                    Save anyway
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {testResult && (
+              <div
+                className={`rounded-xl border p-3.5 text-xs flex items-center gap-2 ${
+                  testResult.ok
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    : 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {testResult.ok ? <Check className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
+                <span>{testResult.message}</span>
               </div>
             )}
 
@@ -134,9 +189,13 @@ export function IntegrationConnectionPage() {
                 disabled={!canManage}
                 value={baseUrlValue}
                 onChange={(e) => setBaseUrlDraft(e.target.value)}
-                placeholder="https://taskfarm.example.com"
+                placeholder="https://server.taskfarm.example.com/api/v1/integration"
                 className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50 transition-all"
               />
+              <p className="text-[11px] text-muted-foreground">
+                The TaskFarm <span className="font-semibold text-foreground">API</span> address (not its website), ending in{' '}
+                <code className="px-1 py-0.5 rounded bg-muted font-mono">/api/v1/integration</code>. It's tested when you save.
+              </p>
             </div>
 
             {/* Credentials Section */}
@@ -196,8 +255,19 @@ export function IntegrationConnectionPage() {
                   <Button
                     type="button"
                     size="sm"
+                    variant="outline"
+                    disabled={testConnection.isPending || updateConnection.isPending}
+                    onClick={handleTest}
+                    className="gap-2 rounded-xl px-4 text-xs font-semibold"
+                  >
+                    <Plug className="h-4 w-4" />
+                    {testConnection.isPending ? 'Testing...' : 'Test Connection'}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
                     disabled={!hasChanges || updateConnection.isPending}
-                    onClick={handleSave}
+                    onClick={() => handleSave()}
                     className="gap-2 rounded-xl px-5 text-xs font-semibold"
                   >
                     {savedSuccess ? <Check className="h-4 w-4 text-emerald-400" /> : null}
