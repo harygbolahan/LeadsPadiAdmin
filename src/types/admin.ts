@@ -474,6 +474,74 @@ export interface RevenueReport {
   summary: Omit<RevenueReportPoint, 'date'>;
 }
 
+export interface SalesAnalysisCampaignTypeRow {
+  campaign_type_id: string;
+  display_name: string;
+  unit_label: string;
+  campaigns: number;
+  units: number;
+  revenue_cents: number;
+  task_cost_cents: number;
+  margin_cents: number;
+  margin_percent: number;
+  avg_selling_price_cents: number;
+  avg_task_cost_cents: number;
+  units_without_cost: number;
+}
+
+export interface SalesAnalysisPricingRow {
+  campaign_type_id: string;
+  display_name: string;
+  unit_label: string;
+  selling_price_cents: number;
+  /** Null until the fulfilment partner's payout rate has been synced for this type. */
+  task_cost_cents: number | null;
+  margin_per_unit_cents: number | null;
+  margin_percent: number | null;
+}
+
+export interface SalesAnalysisDayPoint {
+  date: string;
+  revenue_cents: number;
+  task_cost_cents: number;
+  fee_cents: number;
+  funding_cents: number;
+  withdrawal_cents: number;
+  transactions: number;
+  gross_margin_cents: number;
+  profit_cents: number;
+}
+
+export interface SalesAnalysis {
+  range: { from: string; to: string };
+  money_in: { funding_cents: number; funding_count: number; refunds_cents: number };
+  money_out: {
+    withdrawals_cents: number;
+    withdrawals_count: number;
+    pending_withdrawals_cents: number;
+    pending_withdrawals_count: number;
+  };
+  sales: {
+    campaigns: number;
+    units: number;
+    revenue_cents: number;
+    task_cost_cents: number;
+    gross_margin_cents: number;
+    gross_margin_percent: number;
+    units_without_cost: number;
+  };
+  profit: {
+    gross_margin_cents: number;
+    fee_revenue_cents: number;
+    total_profit_cents: number;
+    tax_collected_cents: number;
+  };
+  transactions: { total_count: number; by_type: { type: string; count: number; cents: number }[] };
+  by_campaign_type: SalesAnalysisCampaignTypeRow[];
+  pricing: SalesAnalysisPricingRow[];
+  series: SalesAnalysisDayPoint[];
+}
+
 export interface ReconciliationReport {
   has_drift: boolean;
   /** Freeform JSON written by an out-of-scope reconciliation job — shape is genuinely undocumented, render defensively. */

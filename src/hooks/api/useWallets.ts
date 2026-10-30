@@ -9,6 +9,7 @@ import type {
   PaymentProviderAdmin,
   ReconciliationReport,
   RevenueReport,
+  SalesAnalysis,
   TaxSetting,
   UpdatePaymentProviderPayload,
   Wallet,
@@ -374,6 +375,15 @@ export function useRevenueReport(from: string, to: string) {
     queryKey: ['admin-revenue-report', from, to],
     queryFn: async () =>
       (await apiClient.get<ApiEnvelope<RevenueReport>>(`/reports/revenue?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)).data,
+    enabled: !!from && !!to,
+  });
+}
+
+export function useSalesAnalysis(from: string, to: string) {
+  return useQuery({
+    queryKey: ['admin-sales-analysis', from, to],
+    queryFn: async () =>
+      (await apiClient.get<ApiEnvelope<SalesAnalysis>>(`/reports/sales-analysis?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)).data,
     enabled: !!from && !!to,
   });
 }

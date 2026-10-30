@@ -15,9 +15,10 @@ import { Tabs } from '@/components/ui/Tabs';
 import { Badge } from '@/components/ui/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { formatNaira, formatDateTime } from '@/lib/formatters';
+import { SalesAnalysisTab } from './SalesAnalysisTab';
 
 export function ReportsPage() {
-  const [activeTab, setActiveTab] = useState('revenue');
+  const [activeTab, setActiveTab] = useState('sales');
 
   // Mandatory Date Range State for Revenue Report
   const now = new Date();
@@ -51,6 +52,69 @@ export function ReportsPage() {
   const { data: revenue, isLoading: isRevLoading } = useRevenueReport(fromDate, rangeError ? fromDate : toDate);
   const { data: reconciliation, isLoading: isRecLoading } = useReconciliationReport();
 
+  const dateBar = (
+      <div className="bg-card rounded-2xl border border-border p-5 shadow-xs space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-xs font-bold text-foreground uppercase tracking-wider">
+            <Calendar className="h-4 w-4 text-primary" />
+            <span>Report Date Range:</span>
+          </div>
+
+          {/* Date Inputs & Quick Presets */}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => applyPreset(7)}
+                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Last 7D
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPreset(30)}
+                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Last 30D
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPreset(90)}
+                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Last 90D
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => handleDateChange(e.target.value, toDate)}
+                required
+                className="rounded-xl border border-input bg-background px-3 py-1.5 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
+              />
+              <span className="text-xs font-bold text-muted-foreground">to</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => handleDateChange(fromDate, e.target.value)}
+                required
+                className="rounded-xl border border-input bg-background px-3 py-1.5 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
+              />
+            </div>
+          </div>
+        </div>
+
+        {rangeError && (
+          <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs font-bold text-rose-600 dark:text-rose-400">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{rangeError}</span>
+          </div>
+        )}
+      </div>
+  );
+
   return (
     <div className="space-y-8">
       {/* ── Page Header ── */}
@@ -76,6 +140,7 @@ export function ReportsPage() {
       {/* Navigation Tabs */}
       <Tabs
         tabs={[
+          { id: 'sales', label: 'Sales Analysis' },
           { id: 'revenue', label: 'Revenue & Volume Breakdown' },
           // { id: 'reconciliation', label: 'Ledger Reconciliation & Health' },
         ]}
@@ -83,70 +148,14 @@ export function ReportsPage() {
         onChange={setActiveTab}
       />
 
-      {activeTab === 'revenue' ? (
+      {activeTab === 'sales' ? (
         <div className="space-y-6">
-          {/* Date Range Picker Bar */}
-          <div className="bg-card rounded-2xl border border-border p-5 shadow-xs space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex items-center gap-2 text-xs font-bold text-foreground uppercase tracking-wider">
-                <Calendar className="h-4 w-4 text-primary" />
-                <span>Report Date Range:</span>
-              </div>
-
-              {/* Date Inputs & Quick Presets */}
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => applyPreset(7)}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    Last 7D
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset(30)}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    Last 30D
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => applyPreset(90)}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    Last 90D
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="date"
-                    value={fromDate}
-                    onChange={(e) => handleDateChange(e.target.value, toDate)}
-                    required
-                    className="rounded-xl border border-input bg-background px-3 py-1.5 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
-                  />
-                  <span className="text-xs font-bold text-muted-foreground">to</span>
-                  <input
-                    type="date"
-                    value={toDate}
-                    onChange={(e) => handleDateChange(fromDate, e.target.value)}
-                    required
-                    className="rounded-xl border border-input bg-background px-3 py-1.5 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {rangeError && (
-              <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs font-bold text-rose-600 dark:text-rose-400">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
-                <span>{rangeError}</span>
-              </div>
-            )}
-          </div>
-
+          {dateBar}
+          <SalesAnalysisTab from={fromDate} to={rangeError ? fromDate : toDate} />
+        </div>
+      ) : activeTab === 'revenue' ? (
+        <div className="space-y-6">
+          {dateBar}
           {/* Revenue Breakdown Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Commission Fee */}
